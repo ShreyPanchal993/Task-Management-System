@@ -90,6 +90,31 @@ export const normalizeProfileUpdateInput = ({ name, email, profilePicture }) => 
     return normalizedData;
 };
 
+export const normalizeBlockerReason = (reason = "") => {
+    if (typeof reason !== "string" || !reason.trim()) {
+        return "";
+    }
+
+    assertNoHtml(reason, "Blocker reason");
+    return normalizeString(reason);
+};
+
+export const normalizeBifurcationInput = (data = {}) => {
+    const normalized = { ...data };
+
+    if (typeof data.title !== "undefined") {
+        assertNoHtml(data.title, "Bifurcation title");
+        normalized.title = normalizeString(data.title);
+    }
+
+    if (typeof data.notes !== "undefined") {
+        assertNoHtml(data.notes, "Notes");
+        normalized.notes = normalizeString(data.notes);
+    }
+
+    return normalized;
+};
+
 export const normalizeTaskInput = (taskData) => {
     const normalizedTask = {
         ...taskData,
@@ -103,6 +128,10 @@ export const normalizeTaskInput = (taskData) => {
     if (typeof taskData.description !== "undefined") {
         assertNoHtml(taskData.description, "Description");
         normalizedTask.description = normalizeString(taskData.description);
+    }
+
+    if (typeof taskData.blockerReason !== "undefined") {
+        normalizedTask.blockerReason = normalizeBlockerReason(taskData.blockerReason);
     }
 
     if (Array.isArray(taskData.attachments)) {

@@ -1,10 +1,15 @@
 import React from 'react';
 import Avatar from '../Avatar';
+import { getWorkloadBadgeMeta } from '../../utils/taskHelpers';
 
 const UserCard = ({ userInfo, canManageRoles = false, isUpdatingRole = false, onRoleChange, onStatClick }) => {
     const roleBadgeClassName = userInfo?.role === "admin"
         ? "bg-blue-100/80 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300"
         : "bg-slate-100/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300";
+
+    const workloadMeta = getWorkloadBadgeMeta(userInfo?.workloadLevel);
+    const activeEstimatedHours = userInfo?.activeEstimatedHours || 0;
+    const overdueTasks = userInfo?.overdueTasks || 0;
 
     return (
         <div className="user-card">
@@ -29,7 +34,28 @@ const UserCard = ({ userInfo, canManageRoles = false, isUpdatingRole = false, on
                 </span>
             </div>
 
-            <div className="flex items-end gap-2 sm:gap-3 mt-4 sm:mt-5">
+            {/* Live Capacity Strip */}
+            <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-[11px]" style={{ borderColor: "var(--border-soft)", background: "var(--surface-2)" }}>
+                <span className={`inline-flex items-center gap-1.5 font-semibold px-2.5 py-0.5 rounded-full ${workloadMeta.className}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${workloadMeta.dotClassName}`} />
+                    {workloadMeta.label}
+                </span>
+
+                <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300 tabular-nums font-medium">
+                    {activeEstimatedHours > 0 && (
+                        <span>{activeEstimatedHours}h est.</span>
+                    )}
+                    {overdueTasks > 0 ? (
+                        <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                            {overdueTasks} overdue
+                        </span>
+                    ) : (
+                        <span className="text-slate-400 dark:text-slate-500">On schedule</span>
+                    )}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3.5">
                 <StatCard
                     label="Pending"
                     count={userInfo?.pendingTasks || 0}
@@ -38,14 +64,21 @@ const UserCard = ({ userInfo, canManageRoles = false, isUpdatingRole = false, on
                     onClick={() => onStatClick?.(userInfo, "Pending")}
                 />
                 <StatCard
-                    label="In Progress"
+                    label="Active"
                     count={userInfo?.inProgressTasks || 0}
                     status="In Progress"
                     userName={userInfo?.name}
                     onClick={() => onStatClick?.(userInfo, "In Progress")}
                 />
                 <StatCard
-                    label="Completed"
+                    label="Blocked"
+                    count={userInfo?.blockedTasks || 0}
+                    status="Blocked"
+                    userName={userInfo?.name}
+                    onClick={() => onStatClick?.(userInfo, "Blocked")}
+                />
+                <StatCard
+                    label="Done"
                     count={userInfo?.completedTasks || 0}
                     status="Completed"
                     userName={userInfo?.name}
@@ -84,10 +117,10 @@ const StatCard = ({ label, count, status, onClick, userName }) => {
         switch (status) {
             case "In Progress":
                 return "text-sky-700 dark:text-sky-300 bg-sky-100/70 dark:bg-sky-950/60 hover:bg-sky-200/90 dark:hover:bg-sky-900/80 border border-sky-300/40 dark:border-sky-800/60 hover:border-sky-400/60";
-
+            case "Blocked":
+                return "text-rose-700 dark:text-rose-300 bg-rose-100/75 dark:bg-rose-950/60 hover:bg-rose-200/90 dark:hover:bg-rose-900/80 border border-rose-300/40 dark:border-rose-800/60 hover:border-rose-400/60";
             case "Completed":
                 return "text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 hover:bg-emerald-200/90 dark:hover:bg-emerald-900/80 border border-emerald-300/40 dark:border-emerald-800/60 hover:border-emerald-400/60";
-
             default:
                 return "text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/60 hover:bg-amber-200/90 dark:hover:bg-amber-900/80 border border-amber-300/40 dark:border-amber-800/60 hover:border-amber-400/60";
         }
@@ -97,10 +130,10 @@ const StatCard = ({ label, count, status, onClick, userName }) => {
         <button
             type="button"
             onClick={onClick}
-            title={`View ${count} ${label} tasks for ${userName || "user"}`}
-            className={`group/stat flex-1 min-w-0 text-[10px] font-medium ${getStatusTagColor()} px-2 sm:px-3 py-2 rounded-2xl text-center leading-tight cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary`}
+            title={`View ${count} ${status} tasks for ${userName || "user"}`}
+            className={`group/stat flex-1 min-w-0 text-[10px] font-medium ${getStatusTagColor()} px-2 py-2 rounded-2xl text-center leading-tight cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-primary`}
         >
-            <span className="text-sm sm:text-[15px] font-semibold block transition-transform group-hover/stat:scale-110">{count}</span>
+            <span className="text-sm font-semibold block tabular-nums transition-transform group-hover/stat:scale-110">{count}</span>
             <span className="truncate block mt-0.5 font-medium">{label}</span>
         </button>
     );

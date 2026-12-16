@@ -13,6 +13,39 @@ const todoSchema = new mongoose.Schema(
     }
 );
 
+const activityLogSchema = new mongoose.Schema(
+    {
+        action: {
+            type: String,
+            enum: [
+                "created",
+                "updated",
+                "status_changed",
+                "checklist_updated",
+                "blocked",
+                "unblocked",
+                "completed",
+            ],
+            required: true,
+        },
+        message: {
+            type: String,
+            required: true,
+            maxlength: 300,
+        },
+        actor: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
+        createdAt: {
+            type: Date,
+            default: Date.now,
+        },
+    },
+    { _id: false }
+);
+
 const taskSchema = new mongoose.Schema(
     {
         title: {
@@ -29,12 +62,36 @@ const taskSchema = new mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ["Pending", "In Progress", "Completed"],
+            enum: ["Pending", "In Progress", "Blocked", "Completed"],
             default: "Pending"
         },
         dueDate: {
             type: Date,
             required: true
+        },
+        estimatedHours: {
+            type: Number,
+            min: 0.5,
+            max: 500,
+            default: null
+        },
+        blockerReason: {
+            type: String,
+            default: "",
+            maxlength: 500
+        },
+        blockedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null
+        },
+        blockedAt: {
+            type: Date,
+            default: null
+        },
+        lastActivityAt: {
+            type: Date,
+            default: Date.now
         },
         assignedTo: [
             {
@@ -52,6 +109,9 @@ const taskSchema = new mongoose.Schema(
         todoChecklist: [
             todoSchema
         ],
+        activityLog: [
+            activityLogSchema
+        ],
         progress: {
             type: Number,
             default: 0
@@ -68,7 +128,8 @@ taskSchema.index({ priority: 1 });
 taskSchema.index({ createdAt: -1 });
 taskSchema.index({ assignedTo: 1, status: 1 });
 taskSchema.index({ status: 1, dueDate: 1 });
+taskSchema.index({ status: 1, lastActivityAt: 1 });
 
 const Task = mongoose.model('Task', taskSchema);
 
-export default Task
+export default Task;

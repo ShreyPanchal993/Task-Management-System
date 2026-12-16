@@ -1,8 +1,37 @@
 import * as taskRepository from '../repositories/taskRepository.js';
 import * as userRepository from "../repositories/userRepository.js";
-import { normalizeTaskInput } from "../utils/inputSecurity.js";
+import { normalizeBlockerReason, normalizeTaskInput } from "../utils/inputSecurity.js";
 import ApiError from "../utils/ApiError.js";
 import { canManageAllTasks } from "../utils/taskHelpers.js";
+
+const MAX_ACTIVITY_LOG_ENTRIES = 30;
+
+const appendActivity = (task, actorId, action, message) => {
+    const existingLog = Array.isArray(task.activityLog) ? [...task.activityLog] : [];
+    existingLog.push({
+        action,
+        message: message.slice(0, 300),
+        actor: actorId || null,
+        createdAt: new Date(),
+    });
+    task.activityLog = existingLog.slice(-MAX_ACTIVITY_LOG_ENTRIES);
+    task.lastActivityAt = new Date();
+};
+
+const clearBlockerFields = (task) => {
+    task.blockerReason = "";
+    task.blockedBy = null;
+    task.blockedAt = null;
+};
+
+const isUserAssignedToTask = (task, user) =>
+    task.assignedTo.some((u) => (u._id || u).toString() === user._id.toString());
+
+const assertCanUpdateProgress = (task, user, actionLabel = "update this task") => {
+    if (!canManageAllTasks(user) && !isUserAssignedToTask(task, user)) {
+        throw ApiError.forbidden(`Unauthorized to ${actionLabel}`);
+    }
+};
 
 const validateTaskAssignments = async (actor, assignedTo = []) => {
     if (!Array.isArray(assignedTo)) {
@@ -57,6 +86,18 @@ const getAccessibleTaskById = async (taskId, user) => {
 const createTask = async (taskData, actor) => { 
     const normalizedTaskData = normalizeTaskInput(taskData);
     await validateTaskAssignments(actor, normalizedTaskData.assignedTo || []);
+
+    const now = new Date();
+    normalizedTaskData.lastActivityAt = now;
+    normalizedTaskData.activityLog = [
+        {
+            action: "created",
+            message: "Task created",
+            actor: actor._id,
+            createdAt: now,
+        },
+    ];
+
     const newTask = await taskRepository.createTask(normalizedTaskData);
     return newTask;
 }; 
@@ -69,9 +110,14 @@ const updateTask = async (task, taskData, user) => {
     const normalizedTaskData = normalizeTaskInput(taskData);
 
     task.title = normalizedTaskData.title || task.title;
-    task.description = normalizedTaskData.description || task.description;
+    task.description = typeof normalizedTaskData.description !== "undefined"
+        ? normalizedTaskData.description
+        : task.description;
     task.priority = normalizedTaskData.priority || task.priority;
     task.dueDate = normalizedTaskData.dueDate || task.dueDate;
+    if (typeof normalizedTaskData.estimatedHours !== "undefined") {
+        task.estimatedHours = normalizedTaskData.estimatedHours;
+    }
     task.todoChecklist = normalizedTaskData.todoChecklist || task.todoChecklist;
     task.attachments = normalizedTaskData.attachments || task.attachments;
 
@@ -79,6 +125,8 @@ const updateTask = async (task, taskData, user) => {
         await validateTaskAssignments(user, normalizedTaskData.assignedTo);
         task.assignedTo = normalizedTaskData.assignedTo;
     }
+
+    appendActivity(task, user._id, "updated", "Updated task details");
 
     const updatedTask = await taskRepository.updateTask(task);
     return updatedTask;
@@ -89,23 +137,81 @@ const deleteTask = async (taskId) => {
     return deleted;
 };   
 
-const updateTaskStatus = async (task, status, user) => { 
-    const isAssigned = task.assignedTo.some(u => (u._id || u).toString() === user._id.toString());
-    if (!canManageAllTasks(user) && !isAssigned) {
-        throw ApiError.forbidden("Unauthorized to update this task's status");
-    }
-    
-    task.status = status;
+const updateTaskStatus = async (task, status, user, blockerReason = "") => { 
+    assertCanUpdateProgress(task, user, "update this task's status");
 
-    if (task.status === 'Completed') {
-        task.todoChecklist.forEach(item => item.completed = true);
-        task.progress = 100;
+    const prevStatus = task.status;
+
+    if (status === "Blocked") {
+        const cleanReason = normalizeBlockerReason(blockerReason || task.blockerReason || "");
+        if (!cleanReason) {
+            throw ApiError.badRequest("Please provide a blocker reason when marking a task as Blocked");
+        }
+        task.status = "Blocked";
+        task.blockerReason = cleanReason;
+        task.blockedBy = user._id;
+        task.blockedAt = new Date();
+        appendActivity(task, user._id, "blocked", `Flagged as blocked: ${cleanReason}`);
+    } else {
+        const wasBlocked = prevStatus === "Blocked";
+        task.status = status;
+
+        if (status === "Completed") {
+            task.todoChecklist.forEach((item) => {
+                item.completed = true;
+            });
+            task.progress = 100;
+            clearBlockerFields(task);
+            appendActivity(task, user._id, "completed", "Marked task as completed");
+        } else if (wasBlocked) {
+            clearBlockerFields(task);
+            appendActivity(task, user._id, "unblocked", `Blocker resolved and moved to ${status}`);
+        } else if (prevStatus !== status) {
+            appendActivity(task, user._id, "status_changed", `Status changed from ${prevStatus} to ${status}`);
+        } else {
+            task.lastActivityAt = new Date();
+        }
     }
-    const updatedTask = await taskRepository.updateTask(task);
+
+    const updatedTask = await taskRepository.updateTaskStatus(task);
     return updatedTask;
 };
 
-const updateTaskChecklist = async (task, todoChecklist) => { 
+const updateTaskBlocker = async (task, { blocked, reason = "" }, user) => {
+    assertCanUpdateProgress(task, user, "update blocker state for this task");
+
+    if (blocked) {
+        if (task.status === "Completed") {
+            throw ApiError.badRequest("Completed tasks cannot be marked as blocked");
+        }
+        const cleanReason = normalizeBlockerReason(reason);
+        if (cleanReason.length < 3) {
+            throw ApiError.badRequest("Blocker reason must be at least 3 characters");
+        }
+
+        task.status = "Blocked";
+        task.blockerReason = cleanReason;
+        task.blockedBy = user._id;
+        task.blockedAt = new Date();
+        appendActivity(task, user._id, "blocked", `Flagged as blocked: ${cleanReason}`);
+    } else {
+        const cleanResolution = normalizeBlockerReason(reason);
+        clearBlockerFields(task);
+        const progress = task.progress || 0;
+        task.status = progress >= 100 ? "Completed" : progress > 0 ? "In Progress" : "Pending";
+        appendActivity(
+            task,
+            user._id,
+            "unblocked",
+            cleanResolution ? `Blocker resolved: ${cleanResolution}` : `Blocker resolved · resumed ${task.status}`
+        );
+    }
+
+    const updatedTask = await taskRepository.updateTaskStatus(task);
+    return updatedTask;
+};
+
+const updateTaskChecklist = async (task, todoChecklist, user) => { 
     const normalizedChecklist = normalizeTaskInput({ todoChecklist }).todoChecklist;
     task.todoChecklist = normalizedChecklist;
 
@@ -115,13 +221,21 @@ const updateTaskChecklist = async (task, todoChecklist) => {
 
     if (task.progress === 100) {
         task.status = 'Completed';
-    }else if (task.progress > 0) {
-        task.status = 'In Progress';
+        clearBlockerFields(task);
+        appendActivity(task, user?._id, "completed", "Completed all checklist items");
     } else {
-        task.status = 'Pending';
-    }   
+        if (task.status !== 'Blocked') {
+            task.status = task.progress > 0 ? 'In Progress' : 'Pending';
+        }
+        appendActivity(
+            task,
+            user?._id,
+            "checklist_updated",
+            `Updated checklist (${completedCount}/${totalItems} done · ${task.progress}%)`
+        );
+    }
 
-    const updatedTask = await taskRepository.updateTask(task);
+    const updatedTask = await taskRepository.updateTaskChecklist(task);
     return updatedTask;
 };
 
@@ -143,6 +257,7 @@ export {
     updateTask,
     deleteTask,
     updateTaskStatus,
+    updateTaskBlocker,
     updateTaskChecklist,
     getDashboardData,
     getUserDashboardData

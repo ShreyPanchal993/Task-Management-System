@@ -9,6 +9,7 @@ import TaskCard from '../../components/Cards/TaskCard';
 import Avatar from '../../components/Avatar';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
+import { buildStatusTabs } from '../../utils/taskHelpers';
 
 const ManageTasks = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -69,15 +70,7 @@ const ManageTasks = () => {
 
       const data = response.data?.data || {};
       setAllTasks(data.tasks || []);
-
-      const statusSummary = data.statusSummary || {};
-      const statusArray = [
-        { label: "All", count: statusSummary.all || 0 },
-        { label: "Pending", count: statusSummary.pendingTasks || 0 },
-        { label: "In Progress", count: statusSummary.inProgressTasks || 0 },
-        { label: "Completed", count: statusSummary.completedTasks || 0 }
-      ];
-      setTabs(statusArray);
+      setTabs(buildStatusTabs(data.statusSummary || {}));
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to load tasks.");
     } finally {
@@ -471,6 +464,8 @@ const ManageTasks = () => {
                   priority={item.priority}
                   status={item.status}
                   progress={item.progress}
+                  blockerReason={item.blockerReason}
+                  estimatedHours={item.estimatedHours}
                   createdAt={item.createdAt}
                   dueDate={item.dueDate}
                   assignedTo={item.assignedTo?.map((u) => u.profilePicture)}

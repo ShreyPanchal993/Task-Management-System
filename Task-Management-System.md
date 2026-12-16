@@ -5,19 +5,23 @@ A full-stack task management application with role-based access control, real-ti
 ## Features
 
 ### Admin Features
-- **Dashboard Analytics**: View task distribution, priority levels, and statistics
-- **Task Management**: Create, update, and delete tasks
-- **Team Management**: View team members with their task statistics
-- **Task Assignment**: Assign tasks to multiple team members
-- **Reports**: Export tasks and user reports to Excel
-- **User Monitoring**: Track pending, in-progress, and completed tasks per user
+- **Dashboard Analytics & Execution Risk Radar**: View task distribution (including `Blocked`), priority levels, statistics, and prioritized `Blockers, Overdue & At-Risk` tasks
+- **Task Management**: Create, update, and delete tasks with optional `Estimated Hours`
+- **Live Workload & Capacity Balancing**: View each team member's active/overdue/blocked counts, estimated hours, and `Light` / `Balanced` / `Heavy` load status when assigning tasks or browsing Team Members
+- **Team Management**: View team members with their task statistics and workload capacity
+- **Task Assignment**: Assign tasks to multiple team members with live overload warnings
+- **Reports**: Export tasks (including progress, estimated hours, and blocker reasons) and user reports (including blocked task counts) to Excel
+- **User Monitoring**: Track pending, in-progress, blocked, overdue, and completed tasks per user
+- **Member-Bifurcated Timeline**: Inspect and manage task bifurcations across all members (`7d`/`14d` swimlanes, planned hours, and high-load day collision alerts)
 
 ### User Features
-- **Personal Dashboard**: View assigned tasks and personal statistics
-- **Task Details**: View complete task information with attachments
+- **Personal Dashboard & Risk Radar**: View assigned tasks, personal statistics, and personal blocked/overdue/slipping/stale tasks
+- **Task Details & Activity Timeline**: View complete task information, attachments, due countdown, estimated effort, and chronological execution history
+- **Blocker Tracking**: Flag a task as `Blocked` with a reason or resolve an active blocker to resume progress
 - **Todo Checklist**: Mark todo items as complete/incomplete
-- **Task Status**: Update task status (Pending, In Progress, Completed)
+- **Task Status**: Update task status (`Pending`, `In Progress`, `Blocked`, `Completed`)
 - **Progress Tracking**: Automatic progress calculation based on checklist completion
+- **Personal Task Timeline**: Add, update, and delete personal timeline bifurcations across dates for assigned tasks (restricted to own schedule)
 
 ### General Features
 - **Authentication**: Secure JWT-based authentication
@@ -25,7 +29,7 @@ A full-stack task management application with role-based access control, real-ti
 - **Task Priorities**: Low, Medium, High priority levels
 - **Due Date Tracking**: Monitor overdue tasks
 - **File Attachments**: Add links/attachments to tasks
-- **Responsive Design**: Mobile-friendly interface
+- **Responsive Design & Custom Calendar**: Mobile-friendly interface with a unified custom calendar (`CustomCalendar.jsx`) used across task creation and timeline scheduling in both Light and Dark themes
 
 ## Tech Stack
 
@@ -160,10 +164,17 @@ The frontend will run on `http://localhost:5173`
 - `POST /api/tasks` - Create task (Admin only)
 - `PUT /api/tasks/:id` - Update task
 - `DELETE /api/tasks/:id` - Delete task (Admin only)
-- `PUT /api/tasks/:id/status` - Update task status
+- `PUT /api/tasks/:id/status` - Update task status (`Pending`, `In Progress`, `Blocked`, `Completed`)
+- `PUT /api/tasks/:id/blocker` - Flag a task as blocked with a reason or resolve an active blocker
 - `PUT /api/tasks/:id/todo` - Update todo checklist
 - `GET /api/tasks/dashboard-data` - Get admin dashboard data
 - `GET /api/tasks/user-dashboard-data` - Get user dashboard data
+
+### Timeline Bifurcations
+- `GET /api/timeline` - Fetch timeline bifurcations (`member` sees only own; `admin`/`super_admin` see all or filter by `memberId`)
+- `POST /api/timeline` - Create a timeline bifurcation (`member` for self on assigned tasks; `admin`/`super_admin` for any member)
+- `PUT /api/timeline/:id` - Update a timeline bifurcation (own for `member`; any for `admin`/`super_admin`)
+- `DELETE /api/timeline/:id` - Delete a timeline bifurcation (own for `member`; any for `admin`/`super_admin`)
 
 ### Users
 - `GET /api/users` - Get all users
@@ -207,23 +218,24 @@ CLIENT_URL=http://localhost:5173
 
 ### Task Status Flow
 1. **Pending** - Initial state
-2. **In Progress** - When any todo item is checked
-3. **Completed** - When all todo items are checked (100% progress)
+2. **In Progress** - When any todo item is checked (or resumed from Blocked)
+3. **Blocked** - When progress is paused by a documented blocker (`blockerReason`, `blockedBy`, `blockedAt`)
+4. **Completed** - When all todo items are checked (100% progress) or marked complete (clears any active blocker)
 
 ### Progress Calculation
 - Automatically calculated based on completed todo items
 - Formula: `(completed items / total items) * 100`
-- Updates task status based on progress
+- Updates task status based on progress (preserves `Blocked` status until resolved or 100% completed)
 
 ### File Upload
-- Profile pictures stored in `Backend/src/uploads/`
-- Accessible via `/uploads/:filename`
+- Profile pictures stored in **Supabase Storage** (`profile-pictures` bucket) via `supabaseStorageService.js`
+- Served via signed URLs (with public URL fallback)
 - Supported formats: JPG, JPEG, PNG
 
 ### Reports
 - Excel format (.xlsx)
-- Tasks report includes: ID, title, description, priority, status, due date, assigned users
-- Users report includes: name, email, total tasks, pending, in-progress, completed counts
+- Tasks report includes: ID, title, description, priority, status, progress (%), estimated hours, blocker reason, due date, assigned users
+- Users report includes: name, email, total tasks, pending, in-progress, blocked, completed counts
 
 ## Security Features
 - JWT-based authentication
