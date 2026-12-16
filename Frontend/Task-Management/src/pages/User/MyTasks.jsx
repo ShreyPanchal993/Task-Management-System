@@ -8,6 +8,7 @@ import TaskCard from '../../components/Cards/TaskCard';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import toast from 'react-hot-toast';
 import { LuClipboardList } from 'react-icons/lu';
+import { buildStatusTabs } from '../../utils/taskHelpers';
 
 const MyTasks = () => {
   const [allTasks, setAllTasks] = useState([]);
@@ -26,15 +27,7 @@ const MyTasks = () => {
 
       const data = response.data?.data || {};
       setAllTasks(data.tasks || []);
-
-      const statusSummary = data.statusSummary || {};
-      const statusArray = [
-        { label: "All", count: statusSummary.all || 0 },
-        { label: "Pending", count: statusSummary.pendingTasks || 0 },
-        { label: "In Progress", count: statusSummary.inProgressTasks || 0 },
-        { label: "Completed", count: statusSummary.completedTasks || 0 }
-      ];
-      setTabs(statusArray);
+      setTabs(buildStatusTabs(data.statusSummary || {}));
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to load tasks.");
     } finally {
@@ -50,7 +43,6 @@ const MyTasks = () => {
 
   useEffect(() => {
     getAllTasks();
-    return () => { };
   }, [filterStatus]);
 
   return (
@@ -101,7 +93,7 @@ const MyTasks = () => {
               <div
                 key={item._id}
                 className="animate-scale-in"
-                style={{ animationDelay: `${index * 0.05}s` }}
+                style={{ animationDelay: `${Math.min(index, 8) * 0.05}s` }}
               >
                 <TaskCard
                   _id={item._id}
@@ -110,6 +102,8 @@ const MyTasks = () => {
                   priority={item.priority}
                   status={item.status}
                   progress={item.progress}
+                  blockerReason={item.blockerReason}
+                  estimatedHours={item.estimatedHours}
                   createdAt={item.createdAt}
                   dueDate={item.dueDate}
                   assignedTo={item.assignedTo?.map((u) => u.profilePicture)}

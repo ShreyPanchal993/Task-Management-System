@@ -3,6 +3,7 @@ import {
     LuUsers,
     LuClipboardCheck,
     LuSquarePlus,
+    LuCalendarRange,
     LuLogOut,
 } from "react-icons/lu";  
 
@@ -27,12 +28,18 @@ export const SIDE_MENU_DATA = [
     },
     {
         id:"04",
+        label:"Timeline",
+        icon: LuCalendarRange,
+        path: "/timeline"
+    },
+    {
+        id:"05",
         label:"Team Members",
         icon: LuUsers,
         path: "/admin/users"
     },
     {
-        id:"05",
+        id:"06",
         label:"Logout",
         icon: LuLogOut,
         path: "logout"
@@ -54,6 +61,12 @@ export const SIDE_MENU_USER_DATA = [
     },
     {
         id: "03",
+        label:"Timeline",
+        icon: LuCalendarRange,
+        path: "/timeline"
+    },
+    {
+        id: "04",
         label: "Logout",
         icon: LuLogOut,
         path: "logout"
@@ -69,5 +82,6 @@ export const PRIORITY_DATA = [
 export const STATUS_DATA = [
     { label: "Pending", value: "Pending" },
     { label: "In Progress", value: "In Progress" },
+    { label: "Blocked", value: "Blocked" },
     { label: "Completed", value: "Completed" },
 ];

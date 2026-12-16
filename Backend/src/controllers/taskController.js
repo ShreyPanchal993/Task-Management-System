@@ -41,7 +41,7 @@ const getTaskById = async (req, res) => {
 
 const createTask = async (req, res) => { 
     try{
-        const {title, description, priority, dueDate, assignedTo, attachments, todoChecklist} = req.body;
+        const { title, description, priority, dueDate, estimatedHours, assignedTo, attachments, todoChecklist } = req.body;
 
         if (!Array.isArray(assignedTo)) {
             const apiError = ApiError.badRequest("assignedTo must be an array of user IDs");
@@ -53,6 +53,7 @@ const createTask = async (req, res) => {
             description, 
             priority, 
             dueDate, 
+            estimatedHours,
             assignedTo, 
             createdBy: req.user._id,
             attachments, 
@@ -97,9 +98,30 @@ const updateTaskStatus = async (req, res) => {
     try{
         const task = await taskService.getAccessibleTaskById(req.params.id, req.user);
 
-        const updatedTask = await taskService.updateTaskStatus(task, req.body.status, req.user);
+        const updatedTask = await taskService.updateTaskStatus(
+            task,
+            req.body.status,
+            req.user,
+            req.body.blockerReason
+        );
 
         return ApiSuccess.ok(res, "Task status updated successfully", updatedTask);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+const updateTaskBlocker = async (req, res) => {
+    try {
+        const task = await taskService.getAccessibleTaskById(req.params.id, req.user);
+
+        const updatedTask = await taskService.updateTaskBlocker(task, req.body, req.user);
+
+        const message = req.body.blocked
+            ? "Task flagged as blocked"
+            : "Blocker resolved successfully";
+        return ApiSuccess.ok(res, message, updatedTask);
     } catch (error) {
         const apiError = resolveApiError(error);
         return res.status(apiError.statusCode).json(apiError);
@@ -118,7 +140,7 @@ const updateTaskChecklist = async (req, res) => {
             return res.status(apiError.statusCode).json(apiError);
         }
 
-        const updatedTask = await taskService.updateTaskChecklist(task, todoChecklist);
+        const updatedTask = await taskService.updateTaskChecklist(task, todoChecklist, req.user);
         return ApiSuccess.ok(res, "Task checklist updated successfully", updatedTask);
     } catch (error) {
         const apiError = resolveApiError(error);
@@ -154,6 +176,7 @@ export {
     updateTask, 
     deleteTask, 
     updateTaskStatus, 
+    updateTaskBlocker,
     updateTaskChecklist, 
     getDashboardData, 
     getUserDashboardData 
