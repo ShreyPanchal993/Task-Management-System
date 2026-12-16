@@ -294,6 +294,11 @@
         linear-gradient(160deg, #243a9c 0%, #2850d9 50%, #d97757 120%);
 }
 
+.landing-cta-banner {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: linear-gradient(135deg, #243a9c 0%, #2850d9 46%, #d97757 120%);
+}
+
 .auth-form-panel {
     @apply lg:w-3/5 p-6 lg:p-8;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.82) 100%);
@@ -442,6 +447,29 @@
     border-color: var(--border-soft);
     background: rgba(15, 23, 42, 0.88);
     box-shadow: var(--shadow-strong);
+}
+
+.dark .auth-brand-panel {
+    background:
+        radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 36%),
+        radial-gradient(circle at bottom right, rgba(217, 119, 87, 0.16), transparent 44%),
+        linear-gradient(160deg, #0f1b3d 0%, #172a5c 52%, #1d1b36 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+@media (min-width: 1024px) {
+    .dark .auth-brand-panel {
+        border-bottom: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+}
+
+.dark .landing-cta-banner {
+    border-color: rgba(255, 255, 255, 0.1);
+    background:
+        radial-gradient(circle at top left, rgba(59, 130, 246, 0.22), transparent 36%),
+        radial-gradient(circle at bottom right, rgba(217, 119, 87, 0.16), transparent 44%),
+        linear-gradient(135deg, #0f1b3d 0%, #172a5c 52%, #1d1b36 100%);
 }
 
 .dark .auth-form-panel {

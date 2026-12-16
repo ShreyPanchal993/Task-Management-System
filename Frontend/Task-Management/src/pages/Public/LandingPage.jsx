@@ -148,7 +148,7 @@ const LandingPage = () => {
         </section>
 
         <section className="mx-auto max-w-7xl px-4 py-12 md:px-8 md:py-16">
-          <div className="rounded-[32px] border px-6 py-10 text-center md:px-10 shadow-2xl" style={{ background: "linear-gradient(135deg, #243a9c 0%, #2850d9 46%, #d97757 120%)", borderColor: "rgba(255,255,255,0.14)" }}>
+          <div className="landing-cta-banner rounded-[32px] border px-6 py-10 text-center md:px-10 shadow-2xl">
             <p className="soft-label !text-white/70">Start Now</p>
             <h3 className="mt-3 text-3xl font-semibold text-white md:text-4xl">
               Bring your workflow into a cleaner, more modern Trackora workspace.
