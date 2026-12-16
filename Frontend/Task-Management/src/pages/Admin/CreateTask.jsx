@@ -6,9 +6,10 @@ import { API_PATHS } from '../../utils/apiPaths.js'
 import toast from 'react-hot-toast'
 import { useNavigate, useLocation } from 'react-router-dom'
 import moment from 'moment'
-import { LuCalendarDays, LuTrash2 } from 'react-icons/lu';
+import { LuTriangleAlert, LuClock, LuEye, LuTrash2 } from 'react-icons/lu';
 import SelectDropDown from '../../components/Inputs/SelectDropdown'
 import SelectUsers from '../../components/Inputs/SelectUsers'
+import DatePickerInput from '../../components/Inputs/CustomCalendar'
 import TodoListInput from '../../components/Inputs/TodoListInput'
 import AddAttachmentsInputs from '../../components/Inputs/AddAttachmentsInputs'
 import Modal from '../../components/Modal'
@@ -22,6 +23,7 @@ const EMPTY_FORM = () => ({
   description: "",
   priority: PRIORITY_DATA[0].value,
   dueDate: moment().format(DATE_FORMAT),
+  estimatedHours: "",
   assignedTo: [],
   todoChecklist: [],
   attachments: [],
@@ -40,16 +42,24 @@ const parseDueDateToIsoString = (value) => {
   return parsedDate.startOf("day").toISOString();
 };
 
+const parseEstimatedHours = (value) => {
+  if (value === "" || value === null || typeof value === "undefined") {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
 const CreateTask = () => {
   useUserAuth();
 
   const location = useLocation();
   const { taskId } = location.state || {};
   const navigate = useNavigate();
-  const hiddenDateInputRef = useRef(null);
 
   const [taskData, setTaskData] = useState(EMPTY_FORM());
   const [currentTask, setCurrentTask] = useState(null);
+  const [usersMeta, setUsersMeta] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [openDeleteAlert, setOpenDeleteAlert] = useState(false);
@@ -57,7 +67,6 @@ const CreateTask = () => {
   const [isDirty, setIsDirty] = useState(false);
   const pendingNavRef = useRef(null);
 
-  // Warn on browser tab close / refresh when form is dirty
   useEffect(() => {
     const handleBeforeUnload = (e) => {
       if (isDirty) {
@@ -69,7 +78,6 @@ const CreateTask = () => {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
 
-  // Safe navigate — shows confirmation modal when form is dirty
   const safeNavigate = (path, options) => {
     if (isDirty) {
       pendingNavRef.current = { path, options };
@@ -103,15 +111,6 @@ const CreateTask = () => {
     setIsDirty(false);
   };
 
-  const openDatePicker = () => {
-    if (!hiddenDateInputRef.current) return;
-    if (typeof hiddenDateInputRef.current.showPicker === "function") {
-      hiddenDateInputRef.current.showPicker();
-      return;
-    }
-    hiddenDateInputRef.current.click();
-  };
-
   const createTask = async () => {
     setLoading(true);
     try {
@@ -122,6 +121,7 @@ const CreateTask = () => {
 
       await axiosInstance.post(API_PATHS.TASKS.CREATE_TASK, {
         ...taskData,
+        estimatedHours: parseEstimatedHours(taskData.estimatedHours),
         dueDate: parseDueDateToIsoString(taskData.dueDate),
         todoChecklist: todoList,
       });
@@ -147,6 +147,7 @@ const CreateTask = () => {
 
       await axiosInstance.put(API_PATHS.TASKS.UPDATE_TASK(taskId), {
         ...taskData,
+        estimatedHours: parseEstimatedHours(taskData.estimatedHours),
         dueDate: parseDueDateToIsoString(taskData.dueDate),
         todoChecklist: todoList,
       });
@@ -169,6 +170,13 @@ const CreateTask = () => {
     if (!moment(taskData.dueDate, DATE_FORMAT, true).isValid()) {
       setError("Due date must be in DD/MM/YYYY format"); return;
     }
+    if (taskData.estimatedHours !== "") {
+      const hours = Number(taskData.estimatedHours);
+      if (!Number.isFinite(hours) || hours < 0.5 || hours > 500) {
+        setError("Estimated hours must be between 0.5 and 500");
+        return;
+      }
+    }
     if (taskData.assignedTo?.length === 0) { setError("Task not assigned to any member"); return; }
     if (taskData.todoChecklist?.length === 0) { setError("Add at least one todo task"); return; }
 
@@ -189,6 +197,8 @@ const CreateTask = () => {
           dueDate: taskInfo.dueDate
             ? moment(taskInfo.dueDate).format(DATE_FORMAT)
             : moment().format(DATE_FORMAT),
+          estimatedHours:
+            typeof taskInfo.estimatedHours === "number" ? String(taskInfo.estimatedHours) : "",
           assignedTo: taskInfo?.assignedTo?.map((item) => item._id) || [],
           todoChecklist: taskInfo?.todoChecklist?.map((item) => item.text) || [],
           attachments: taskInfo?.attachments || [],
@@ -218,6 +228,10 @@ const CreateTask = () => {
     }
   }, [taskId]);
 
+  const overloadedAssignees = usersMeta.filter(
+    (u) => taskData.assignedTo.includes(u._id) && u.workloadLevel === "Heavy"
+  );
+
   const activeMenuLabel = taskId ? "Manage Tasks" : "Create Task";
 
   return (
@@ -226,7 +240,7 @@ const CreateTask = () => {
         <div className="flex justify-center">
           <div className="form-card w-full max-w-4xl">
 
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="soft-label">{taskId ? "Task Editor" : "New Task"}</p>
                 <h2 className="text-xl md:text-2xl font-semibold mt-2">
@@ -235,12 +249,24 @@ const CreateTask = () => {
               </div>
 
               {taskId && (
-                <button
-                  className="flex items-center gap-1.5 text-[13px] font-medium text-rose-700 dark:text-rose-300 bg-rose-100/70 dark:bg-rose-950/40 rounded-full px-4 py-2 border border-rose-200 dark:border-rose-800 hover:border-rose-300 dark:hover:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors cursor-pointer"
-                  onClick={() => setOpenDeleteAlert(true)}
-                >
-                  <LuTrash2 className="text-base" /> Delete
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="flex items-center gap-1.5 text-[13px] font-medium text-slate-700 dark:text-slate-200 rounded-full px-4 py-2 border transition-colors cursor-pointer hover:border-primary/40 hover:text-primary"
+                    style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+                    onClick={() => safeNavigate(`/user/task-details/${taskId}`)}
+                  >
+                    <LuEye className="text-base" /> Details & Activity
+                  </button>
+
+                  <button
+                    type="button"
+                    className="flex items-center gap-1.5 text-[13px] font-medium text-rose-700 dark:text-rose-300 bg-rose-100/70 dark:bg-rose-950/40 rounded-full px-4 py-2 border border-rose-200 dark:border-rose-800 hover:border-rose-300 dark:hover:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors cursor-pointer"
+                    onClick={() => setOpenDeleteAlert(true)}
+                  >
+                    <LuTrash2 className="text-base" /> Delete
+                  </button>
+                </div>
               )}
             </div>
 
@@ -265,7 +291,7 @@ const CreateTask = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Priority</label>
                 <SelectDropDown
@@ -278,43 +304,45 @@ const CreateTask = () => {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Due Date</label>
-                <div className="relative w-full mt-2">
-                  <input
+                <div className="mt-2">
+                  <DatePickerInput
+                    editable
                     placeholder="DD/MM/YYYY"
-                    className="form-input !mt-0 h-[50px] pr-12"
-                    value={taskData.dueDate}
-                    onChange={({ target }) =>
-                      handleValueChange("dueDate", formatDueDateForInput(target.value))
-                    }
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={10}
-                  />
-                  <button
-                    type="button"
-                    onClick={openDatePicker}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                    aria-label="Open date picker"
-                  >
-                    <LuCalendarDays className="text-lg" />
-                  </button>
-                  <input
-                    ref={hiddenDateInputRef}
-                    type="date"
-                    className="pointer-events-none absolute right-0 top-0 h-0 w-0 opacity-0"
-                    tabIndex={-1}
+                    displayValue={taskData.dueDate}
                     value={
                       moment(taskData.dueDate, DATE_FORMAT, true).isValid()
                         ? moment(taskData.dueDate, DATE_FORMAT, true).format("YYYY-MM-DD")
                         : ""
                     }
-                    onChange={({ target }) =>
+                    onTextChange={(val) =>
+                      handleValueChange("dueDate", formatDueDateForInput(val))
+                    }
+                    onChange={(iso) =>
                       handleValueChange(
                         "dueDate",
-                        target.value ? moment(target.value).format(DATE_FORMAT) : ""
+                        iso ? moment(iso, "YYYY-MM-DD").format(DATE_FORMAT) : ""
                       )
                     }
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Est. Hours <span className="text-xs font-normal text-slate-400">(optional)</span>
+                </label>
+                <div className="relative w-full mt-2">
+                  <input
+                    placeholder="e.g. 4"
+                    className="form-input !mt-0 h-[50px] pr-10 tabular-nums"
+                    value={taskData.estimatedHours}
+                    onChange={({ target }) => handleValueChange("estimatedHours", target.value)}
+                    type="number"
+                    min="0.5"
+                    max="500"
+                    step="0.5"
+                  />
+                  <LuClock className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-base" />
                 </div>
               </div>
 
@@ -323,9 +351,29 @@ const CreateTask = () => {
                 <SelectUsers
                   selectedUsers={taskData.assignedTo}
                   setSelectedUsers={(value) => handleValueChange("assignedTo", value)}
+                  onUsersMetaChange={setUsersMeta}
                 />
               </div>
             </div>
+
+            {overloadedAssignees.length > 0 && (
+              <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/35 px-4 py-3 text-xs text-amber-800 dark:text-amber-200 animate-fade-in">
+                <LuTriangleAlert className="text-base text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="leading-5">
+                  <span className="font-semibold">Capacity notice:</span>{" "}
+                  {overloadedAssignees
+                    .map((u) => {
+                      const active = u.activeTasks ?? ((u.pendingTasks || 0) + (u.inProgressTasks || 0) + (u.blockedTasks || 0));
+                      const details = [`${active} active`];
+                      if (u.overdueTasks > 0) details.push(`${u.overdueTasks} overdue`);
+                      if (u.activeEstimatedHours > 0) details.push(`${u.activeEstimatedHours}h est.`);
+                      return `${u.name} (${details.join(", ")})`;
+                    })
+                    .join(" · ")}{" "}
+                  currently carries a heavy workload. Consider balancing if this deadline is tight.
+                </div>
+              </div>
+            )}
 
             <div className="mt-5">
               <label className="text-sm font-medium text-slate-700 dark:text-slate-300">TODO Checklist</label>
@@ -363,7 +411,6 @@ const CreateTask = () => {
         </div>
       </div>
 
-      {/* Delete confirmation modal */}
       <Modal
         isOpen={openDeleteAlert}
         onClose={() => setOpenDeleteAlert(false)}
@@ -375,7 +422,6 @@ const CreateTask = () => {
         />
       </Modal>
 
-      {/* Unsaved changes guard modal */}
       <Modal
         isOpen={openLeaveAlert}
         onClose={cancelLeave}

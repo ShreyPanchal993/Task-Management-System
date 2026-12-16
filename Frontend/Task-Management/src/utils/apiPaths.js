@@ -37,11 +37,19 @@ export const API_PATHS = {
         DELETE_TASK: (taskId) => `/api/tasks/${taskId}`, // Delete task API endpoint
 
         UPDATE_TASK_STATUS: (taskId) => `/api/tasks/${taskId}/status`, // Update task status API endpoint
+        UPDATE_TASK_BLOCKER: (taskId) => `/api/tasks/${taskId}/blocker`, // Flag or resolve task blocker
         UPDATE_TODO_CHECKLIST: (taskId) => `/api/tasks/${taskId}/todo`, // Update task to-do checklist API endpoint
     },
 
     REPORTS: {
         EXPORT_TASKS: "/api/reports/export/tasks", // Export tasks API endpoint
         EXPORT_USERS: "/api/reports/export/users", // Export users API endpoint
+    },
+
+    TIMELINE: {
+        GET_TIMELINE: "/api/timeline",
+        CREATE_BIFURCATION: "/api/timeline",
+        UPDATE_BIFURCATION: (id) => `/api/timeline/${id}`,
+        DELETE_BIFURCATION: (id) => `/api/timeline/${id}`,
     },
 };

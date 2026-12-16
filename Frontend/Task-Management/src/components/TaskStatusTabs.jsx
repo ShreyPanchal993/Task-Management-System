@@ -40,6 +40,8 @@ const TaskStatusTabs = ({ tabs, activeTab, setActiveTab }) => {
                 return 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300';
             case 'In Progress':
                 return 'bg-sky-100/80 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300';
+            case 'Blocked':
+                return 'bg-rose-100/85 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300';
             case 'Completed':
                 return 'bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300';
             default:
@@ -81,7 +83,7 @@ const TaskStatusTabs = ({ tabs, activeTab, setActiveTab }) => {
                             <div className="flex items-center">
                                 <span>{tab.label}</span>
                                 <span
-                                    className={`text-[11px] font-semibold ml-2 px-2 py-0.5 rounded-full transition-colors duration-200 ${isActive
+                                    className={`text-[11px] font-semibold ml-2 px-2 py-0.5 rounded-full tabular-nums transition-colors duration-200 ${isActive
                                             ? 'bg-white/25 text-white shadow-xs'
                                             : getInactiveBadgeClass(tab.label)
                                         }`}
@@ -94,7 +96,7 @@ const TaskStatusTabs = ({ tabs, activeTab, setActiveTab }) => {
                 })}
             </div>
         </div>
-    )
-}
+    );
+};
 
-export default TaskStatusTabs
+export default TaskStatusTabs;

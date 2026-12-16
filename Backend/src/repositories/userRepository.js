@@ -2,7 +2,20 @@ import User from "../models/User.js";
 import Task from "../models/Task.js";
 import ApiError from "../utils/ApiError.js";
 
+const resolveWorkloadLevel = ({ activeTasks, overdueTasks, blockedTasks, activeEstimatedHours }) => {
+    if (activeTasks >= 6 || overdueTasks >= 2 || blockedTasks >= 2 || activeEstimatedHours >= 24) {
+        return "Heavy";
+    }
+    if (activeTasks >= 3 || overdueTasks === 1 || blockedTasks === 1 || activeEstimatedHours >= 10) {
+        return "Balanced";
+    }
+    return "Light";
+};
+
 const getUsers = async () => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
     const [users, taskCounts] = await Promise.all([
         User.find({ role: { $in: ["member", "admin"] } }).select("-password").lean(),
         Task.aggregate([
@@ -20,9 +33,37 @@ const getUsers = async () => {
                             $cond: [{ $eq: ["$status", "In Progress"] }, 1, 0],
                         },
                     },
+                    blockedTasks: {
+                        $sum: {
+                            $cond: [{ $eq: ["$status", "Blocked"] }, 1, 0],
+                        },
+                    },
                     completedTasks: {
                         $sum: {
                             $cond: [{ $eq: ["$status", "Completed"] }, 1, 0],
+                        },
+                    },
+                    overdueTasks: {
+                        $sum: {
+                            $cond: [
+                                {
+                                    $and: [
+                                        { $ne: ["$status", "Completed"] },
+                                        { $lt: ["$dueDate", startOfToday] },
+                                    ],
+                                },
+                                1,
+                                0,
+                            ],
+                        },
+                    },
+                    activeEstimatedHours: {
+                        $sum: {
+                            $cond: [
+                                { $ne: ["$status", "Completed"] },
+                                { $ifNull: ["$estimatedHours", 0] },
+                                0,
+                            ],
                         },
                     },
                 },
@@ -36,12 +77,29 @@ const getUsers = async () => {
 
     return users.map((user) => {
         const counts = taskCountMap.get(user._id.toString());
+        const pendingTasks = counts?.pendingTasks || 0;
+        const inProgressTasks = counts?.inProgressTasks || 0;
+        const blockedTasks = counts?.blockedTasks || 0;
+        const completedTasks = counts?.completedTasks || 0;
+        const overdueTasks = counts?.overdueTasks || 0;
+        const activeEstimatedHours = Math.round((counts?.activeEstimatedHours || 0) * 10) / 10;
+        const activeTasks = pendingTasks + inProgressTasks + blockedTasks;
 
         return {
             ...user,
-            pendingTasks: counts?.pendingTasks || 0,
-            inProgressTasks: counts?.inProgressTasks || 0,
-            completedTasks: counts?.completedTasks || 0,
+            pendingTasks,
+            inProgressTasks,
+            blockedTasks,
+            completedTasks,
+            overdueTasks,
+            activeTasks,
+            activeEstimatedHours,
+            workloadLevel: resolveWorkloadLevel({
+                activeTasks,
+                overdueTasks,
+                blockedTasks,
+                activeEstimatedHours,
+            }),
         };
     });
 };
@@ -74,4 +132,4 @@ const updateUserRole = async (userId, role) => {
     return user;
 };
 
-export {getUsers, getUsersByIds, getUserById, updateUserRole};
+export { getUsers, getUsersByIds, getUserById, updateUserRole };

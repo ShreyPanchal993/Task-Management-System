@@ -10,6 +10,7 @@ const todoItemSchema = Joi.alternatives().try(
 );
 
 const attachmentSchema = Joi.string().trim().uri({ scheme: ["http", "https"] });
+const estimatedHoursSchema = Joi.number().min(0.5).max(500).allow(null);
 
 export const taskIdParamSchema = {
     params: Joi.object({
@@ -21,7 +22,7 @@ export const getTasksQuerySchema = {
     query: Joi.object({
         status: Joi.string()
             .trim()
-            .valid("Pending", "In Progress", "Completed")
+            .valid("Pending", "In Progress", "Blocked", "Completed")
             .empty("")
             .optional(),
         assignedTo: objectIdSchema.optional(),
@@ -34,6 +35,7 @@ export const createTaskSchema = {
         description: Joi.string().trim().max(2000).allow("").optional(),
         priority: Joi.string().valid("Low", "Medium", "High").required(),
         dueDate: Joi.date().iso().required(),
+        estimatedHours: estimatedHoursSchema.optional(),
         assignedTo: Joi.array().items(objectIdSchema).min(1).required(),
         attachments: Joi.array().items(attachmentSchema).max(10).optional(),
         todoChecklist: Joi.array().items(todoItemSchema).min(1).required(),
@@ -46,6 +48,7 @@ export const updateTaskSchema = {
         description: Joi.string().trim().max(2000).allow("").optional(),
         priority: Joi.string().valid("Low", "Medium", "High").optional(),
         dueDate: Joi.date().iso().optional(),
+        estimatedHours: estimatedHoursSchema.optional(),
         assignedTo: Joi.array().items(objectIdSchema).min(1).optional(),
         attachments: Joi.array().items(attachmentSchema).max(10).optional(),
         todoChecklist: Joi.array().items(todoItemSchema).min(1).optional(),
@@ -54,7 +57,19 @@ export const updateTaskSchema = {
 
 export const updateTaskStatusSchema = {
     body: Joi.object({
-        status: Joi.string().valid("Pending", "In Progress", "Completed").required(),
+        status: Joi.string().valid("Pending", "In Progress", "Blocked", "Completed").required(),
+        blockerReason: Joi.string().trim().max(500).allow("").optional(),
+    }),
+};
+
+export const blockTaskSchema = {
+    body: Joi.object({
+        blocked: Joi.boolean().required(),
+        reason: Joi.string().trim().when("blocked", {
+            is: true,
+            then: Joi.string().trim().min(3).max(500).required(),
+            otherwise: Joi.string().trim().max(500).allow("").optional(),
+        }),
     }),
 };
 
