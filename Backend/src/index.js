@@ -10,6 +10,7 @@ import logger from "./config/logger.js";
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
+import timelineRoutes from "./routes/timelineRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import startKeepAliveJob from "./jobs/keepAlive.js";
 
@@ -104,6 +105,7 @@ app.get(["/api/health", "/health"], (req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tasks', taskRoutes);
+app.use('/api/timeline', timelineRoutes);
 app.use('/api/reports', reportRoutes);
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));

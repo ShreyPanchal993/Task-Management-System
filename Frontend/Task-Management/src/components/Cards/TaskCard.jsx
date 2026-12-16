@@ -1,13 +1,15 @@
-import React, { useContext, useState } from 'react'
+import React, { useContext, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Progress from '../Progress';
 import AvatarGroup from '../AvatarGroup';
-import { LuPaperclip, LuAlarmClock } from 'react-icons/lu';
+import { LuPaperclip, LuAlarmClock, LuShieldAlert, LuClock, LuEye } from 'react-icons/lu';
 import moment from 'moment';
 import axiosInstance from '../../utils/axiosInstance.js';
 import { API_PATHS } from '../../utils/apiPaths.js';
 import { UserContext } from '../../context/userContext';
 import toast from 'react-hot-toast';
 import { STATUS_DATA } from '../../utils/data.js';
+import { getPriorityBadgeClass, getStatusBadgeClass } from '../../utils/taskHelpers.js';
 
 const TaskCard = ({
     _id,
@@ -16,6 +18,8 @@ const TaskCard = ({
     priority,
     status: initialStatus,
     progress: initialProgress,
+    blockerReason,
+    estimatedHours,
     createdAt,
     dueDate,
     assignedTo,
@@ -25,43 +29,43 @@ const TaskCard = ({
     onClick,
 }) => {
     const { user } = useContext(UserContext);
+    const navigate = useNavigate();
     const isAdmin = user?.role === "admin" || user?.role === "super_admin";
 
     const [status, setStatus] = useState(initialStatus);
     const [progress, setProgress] = useState(initialProgress);
     const [updatingStatus, setUpdatingStatus] = useState(false);
 
+    const isBlocked = status === "Blocked";
     const isOverdue =
         dueDate &&
         status !== "Completed" &&
         moment(dueDate).isBefore(moment(), "day");
 
-    const getStatusTagColor = (s) => {
-        switch (s) {
-            case "In Progress": return "text-sky-700 dark:text-sky-300 bg-sky-100/70 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800";
-            case "Completed": return "text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800";
-            default: return "text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800";
-        }
-    };
-
-    const getPriorityTagColor = () => {
-        switch (priority) {
-            case "Low": return "text-emerald-700 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800";
-            case "Medium": return "text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800";
-            case "High": return "text-rose-700 dark:text-rose-300 bg-rose-100/70 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800";
-        }
-    };
+    const hoursUntilDue = dueDate ? moment(dueDate).endOf("day").diff(moment(), "hours") : null;
+    const isSlippingSoon =
+        !isOverdue &&
+        !isBlocked &&
+        status !== "Completed" &&
+        hoursUntilDue !== null &&
+        hoursUntilDue <= 48 &&
+        (progress || 0) < 60;
 
     const handleStatusChange = async (e) => {
         e.stopPropagation();
         const newStatus = e.target.value;
         if (newStatus === status || !_id) return;
 
+        // Flagging a task as Blocked requires a blocker reason — send admin straight to the blocker modal
+        if (newStatus === "Blocked" && !blockerReason) {
+            navigate(`/user/task-details/${_id}?action=block`);
+            return;
+        }
+
         setUpdatingStatus(true);
         const prevStatus = status;
         const prevProgress = progress;
 
-        // Optimistic update
         setStatus(newStatus);
         if (newStatus === "Completed") setProgress(100);
 
@@ -69,7 +73,6 @@ const TaskCard = ({
             await axiosInstance.put(API_PATHS.TASKS.UPDATE_TASK_STATUS(_id), { status: newStatus });
             toast.success(`Status updated to ${newStatus}`);
         } catch (err) {
-            // Revert on failure
             setStatus(prevStatus);
             setProgress(prevProgress);
             toast.error(err.response?.data?.message || "Failed to update status.");
@@ -78,93 +81,145 @@ const TaskCard = ({
         }
     };
 
+    const getAccentBorderClass = () => {
+        if (isBlocked) return "border-rose-500";
+        if (status === "In Progress") return "border-sky-500";
+        if (status === "Completed") return "border-emerald-500";
+        return "border-amber-500";
+    };
+
     return (
         <div
-            className="rounded-[26px] py-4 border cursor-pointer hover:-translate-y-1 transition-all"
+            className="rounded-[26px] py-4 border cursor-pointer hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between h-full"
             style={{
                 background: "var(--card-bg)",
-                borderColor: isOverdue ? "rgba(239,68,68,0.45)" : "var(--border-soft)",
+                borderColor: isBlocked
+                    ? "rgba(244, 63, 94, 0.45)"
+                    : isOverdue
+                        ? "rgba(239, 68, 68, 0.45)"
+                        : "var(--border-soft)",
                 boxShadow: "var(--shadow-soft)",
             }}
             onClick={onClick}
         >
-            <div className="flex items-center gap-2 px-4 flex-wrap">
-                {/* Admin: inline status selector; Member: static badge */}
-                {isAdmin && _id ? (
-                    <select
-                        className={`text-[11px] font-semibold ${getStatusTagColor(status)} px-3 py-1 rounded-full border-0 outline-none cursor-pointer appearance-none dark:bg-slate-900`}
-                        value={status}
-                        onChange={handleStatusChange}
-                        onClick={(e) => e.stopPropagation()}
-                        disabled={updatingStatus}
-                        title="Change status"
-                    >
-                        {STATUS_DATA.map((s) => (
-                            <option key={s.value} value={s.value}>{s.label}</option>
-                        ))}
-                    </select>
-                ) : (
-                    <div className={`text-[11px] font-semibold ${getStatusTagColor(status)} px-4 py-1 rounded-full`}>
-                        {status}
-                    </div>
-                )}
+            <div>
+                <div className="flex items-center gap-2 px-4 flex-wrap">
+                    {isAdmin && _id ? (
+                        <select
+                            className={`text-[11px] font-semibold ${getStatusBadgeClass(status)} px-3 py-1 rounded-full outline-none cursor-pointer appearance-none dark:bg-slate-900`}
+                            value={status}
+                            onChange={handleStatusChange}
+                            onClick={(e) => e.stopPropagation()}
+                            disabled={updatingStatus}
+                            title="Change status"
+                        >
+                            {STATUS_DATA.map((s) => (
+                                <option key={s.value} value={s.value}>{s.label}</option>
+                            ))}
+                        </select>
+                    ) : (
+                        <div className={`text-[11px] font-semibold ${getStatusBadgeClass(status)} px-3.5 py-1 rounded-full`}>
+                            {status}
+                        </div>
+                    )}
 
-                <div className={`text-[11px] font-semibold ${getPriorityTagColor()} px-4 py-1 rounded-full`}>
-                    {priority} Priority
+                    <div className={`text-[11px] font-semibold ${getPriorityBadgeClass(priority)} px-3.5 py-1 rounded-full`}>
+                        {priority} Priority
+                    </div>
+
+                    {isOverdue && (
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-2.5 py-1 rounded-full">
+                            <LuAlarmClock className="text-xs" /> Overdue
+                        </div>
+                    )}
+
+                    {isSlippingSoon && (
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 px-2.5 py-1 rounded-full">
+                            <LuAlarmClock className="text-xs" /> Due Soon
+                        </div>
+                    )}
                 </div>
 
-                {isOverdue && (
-                    <div className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-3 py-1 rounded-full">
-                        <LuAlarmClock className="text-xs" /> Overdue
-                    </div>
-                )}
+                <div className={`px-4 border-l-[3px] mt-4 ${getAccentBorderClass()}`}>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-2">{title}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 leading-[18px]">{description}</p>
+
+                    {isBlocked && blockerReason && (
+                        <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/80 dark:bg-rose-950/40 px-2.5 py-2">
+                            <LuShieldAlert className="text-rose-600 dark:text-rose-400 text-sm shrink-0 mt-0.5" />
+                            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300 line-clamp-2 leading-4">
+                                {blockerReason}
+                            </p>
+                        </div>
+                    )}
+
+                    <p className="text-[13px] text-slate-600 dark:text-slate-300 font-medium mt-3 mb-2 leading-[18px] tabular-nums">
+                        Task Done:{" "}
+                        <span className="font-semibold text-slate-900 dark:text-slate-100">
+                            {completedTodoCount} / {todoChecklist?.length || 0}
+                        </span>
+                    </p>
+                    <Progress progress={progress} status={status} />
+                </div>
             </div>
 
-            <div className={`px-4 border-l-[3px] ${status === "In Progress"
-                    ? "border-sky-500"
-                    : status === "Completed"
-                        ? "border-emerald-500"
-                        : "border-violet-500"
-                }`}>
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-4 line-clamp-2">{title}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-2 leading-[18px]">{description}</p>
-                <p className="text-[13px] text-slate-600 dark:text-slate-300 font-medium mt-3 mb-2 leading-[18px]">
-                    Task Done:{" "}
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        {completedTodoCount} / {todoChecklist?.length || 0}
-                    </span>
-                </p>
-                <Progress progress={progress} status={status} />
-            </div>
-
-            <div className="px-4">
+            <div className="px-4 mt-3">
                 <div className="flex items-center justify-between my-1">
                     <div>
                         <label className="text-xs text-slate-500 dark:text-slate-400">Start Date</label>
-                        <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                             {moment(createdAt).format("DD MMM YYYY")}
                         </p>
                     </div>
-                    <div>
+                    <div className="text-right">
                         <label className="text-xs text-slate-500 dark:text-slate-400">Due Date</label>
-                        <p className={`text-[13px] font-semibold ${isOverdue ? "text-red-600 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
+                        <p className={`text-[13px] font-semibold tabular-nums ${isOverdue ? "text-red-600 dark:text-red-400" : "text-slate-900 dark:text-slate-100"}`}>
                             {moment(dueDate).format("DD MMM YYYY")}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between mt-3">
+                <div className="flex items-center justify-between gap-2 mt-3">
                     <AvatarGroup avatars={assignedTo || []} maxVisible={3} />
 
-                    {attachmentCount > 0 && (
-                        <div
-                            className="flex items-center gap-2 px-2.5 py-1.5 rounded-full border"
-                            style={{ background: "rgba(40, 80, 217, 0.08)", borderColor: "var(--border-soft)" }}
-                        >
-                            <LuPaperclip className="text-primary" />
-                            <span className="text-xs text-slate-900 dark:text-slate-100 font-medium">{attachmentCount}</span>
-                        </div>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                        {typeof estimatedHours === "number" && estimatedHours > 0 && (
+                            <div
+                                className="flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-medium text-slate-700 dark:text-slate-200 tabular-nums"
+                                style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+                                title="Estimated effort"
+                            >
+                                <LuClock className="text-xs text-slate-400" />
+                                {estimatedHours}h
+                            </div>
+                        )}
+
+                        {attachmentCount > 0 && (
+                            <div
+                                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border tabular-nums"
+                                style={{ background: "rgba(40, 80, 217, 0.08)", borderColor: "var(--border-soft)" }}
+                            >
+                                <LuPaperclip className="text-primary text-xs" />
+                                <span className="text-[11px] text-slate-900 dark:text-slate-100 font-medium">{attachmentCount}</span>
+                            </div>
+                        )}
+
+                        {isAdmin && _id && (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(`/user/task-details/${_id}`);
+                                }}
+                                className="flex items-center justify-center w-7 h-7 rounded-full border text-slate-500 dark:text-slate-300 hover:text-primary hover:border-primary/40 transition-colors cursor-pointer"
+                                style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+                                title="Inspect details, blockers & activity"
+                                aria-label="Inspect task details"
+                            >
+                                <LuEye className="text-xs" />
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>
