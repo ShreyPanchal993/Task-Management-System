@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useContext } from 'react'
 import { SIDE_MENU_DATA, SIDE_MENU_USER_DATA } from '../../utils/data';
 import { UserContext } from '../../context/userContext';
 import { useNavigate } from 'react-router-dom';
@@ -9,9 +9,14 @@ import Avatar from '../Avatar';
 
 const SideMenu = ({ activeMenu, isCollapsed, setIsCollapsed, isMobile = false, onClose }) => {
     const { user, clearUser } = useContext(UserContext);
-    const [sideMenuData, setSideMenuData] = useState([]);
 
     const navigate = useNavigate();
+
+    const sideMenuData = !user
+        ? []
+        : user?.role === "admin" || user?.role === "super_admin"
+            ? SIDE_MENU_DATA
+            : SIDE_MENU_USER_DATA;
 
     const handleClick = (route) => {
         if (onClose) {
@@ -34,12 +39,6 @@ const SideMenu = ({ activeMenu, isCollapsed, setIsCollapsed, isMobile = false, o
             navigate("/");
         }
     };
-
-    useEffect(() => {
-        if (user) {
-            setSideMenuData(user?.role === "admin" || user?.role === "super_admin" ? SIDE_MENU_DATA : SIDE_MENU_USER_DATA);
-        }
-    }, [user]);
 
     const navItems = sideMenuData.filter((item) => item.path !== "logout");
     const logoutItem = sideMenuData.find((item) => item.path === "logout");
