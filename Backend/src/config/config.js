@@ -24,6 +24,18 @@ const config = {
         secret: process.env.JWT_SECRET,
         refreshSecret: process.env.JWT_REFRESH_SECRET,
     },
+
+    smtp: {
+        host: process.env.GOOGLE_SMTP_HOST || "smtp.gmail.com",
+        port: Number(process.env.GOOGLE_SMTP_PORT) || 465,
+        username: process.env.GOOGLE_SMTP_USERNAME,
+        password: process.env.GOOGLE_SMTP_PASSWORD,
+        from: process.env.EMAIL_FROM || process.env.GOOGLE_SMTP_USERNAME,
+    },
+
+    turnstile: {
+        secretKey: process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY,
+    },
 };
 
 export default config;

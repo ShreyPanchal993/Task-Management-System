@@ -216,6 +216,7 @@ const updateTask = async (taskData) => {
             blockedBy: taskData.blockedBy?._id || taskData.blockedBy || null,
             blockedAt: taskData.blockedAt || null,
             lastActivityAt: taskData.lastActivityAt || new Date(),
+            dueReminderSentAt: typeof taskData.dueReminderSentAt !== "undefined" ? taskData.dueReminderSentAt : undefined,
             assignedTo: assignedToIds,
             attachments: taskData.attachments,
             todoChecklist: taskData.todoChecklist,

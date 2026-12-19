@@ -48,6 +48,13 @@ const loginUser = async (req, res) => {
 
         const response = await authService.loginUser(email, password, deviceInfo);
 
+        if (response.mfaRequired) {
+            return ApiSuccess.ok(res, "MFA verification required", {
+                mfaRequired: true,
+                mfaToken: response.mfaToken,
+            });
+        }
+
         setAuthCookies(res, {
             accessToken: response.accessToken,
             refreshToken: response.refreshToken,
@@ -129,14 +136,14 @@ const getUserProfile = async (req, res) => {
 const updateUserProfile = async (req, res) => {
     try{
         const userId = req.user.id;
-        const { name, email, profilePicture, currentPassword, newPassword } = req.body;
+        const { name, email, profilePicture, emailPreferences, currentPassword, newPassword } = req.body;
 
         if (!userId) {
             const apiError = ApiError.notFound("User not found");
             return res.status(apiError.statusCode).json(apiError);
         }
 
-        const updatedUser = await authService.updateUserProfile(userId, { name, email, profilePicture, currentPassword, newPassword });
+        const updatedUser = await authService.updateUserProfile(userId, { name, email, profilePicture, emailPreferences, currentPassword, newPassword });
 
         return ApiSuccess.ok(res, "User profile updated successfully", updatedUser);
     }catch(error){
@@ -186,4 +193,76 @@ const refreshToken = async (req, res) => {
     }
 };
 
-export { registerUser, loginUser, uploadImage, getImageUrl, deleteImage, getUserProfile, updateUserProfile, logoutUser, refreshToken };
+const setupMfa = async (req, res) => {
+    try {
+        const result = await authService.setupMfa(req.user.id);
+        return ApiSuccess.ok(res, "MFA setup initialized", result);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+const enableMfa = async (req, res) => {
+    try {
+        const result = await authService.enableMfa(req.user.id, req.body.code);
+        return ApiSuccess.ok(res, "Two-factor authentication enabled successfully", result);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+const disableMfa = async (req, res) => {
+    try {
+        const result = await authService.disableMfa(
+            req.user.id,
+            req.body.currentPassword,
+            req.body.code
+        );
+        return ApiSuccess.ok(res, "Two-factor authentication disabled successfully", result);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+const verifyMfaLogin = async (req, res) => {
+    try {
+        const { mfaToken, code } = req.body;
+        const deviceInfo = req.headers["user-agent"] || "unknown";
+
+        const response = await authService.verifyMfaLogin(mfaToken, code, deviceInfo);
+
+        setAuthCookies(res, {
+            accessToken: response.accessToken,
+            refreshToken: response.refreshToken,
+        });
+        const csrfToken = setCsrfCookie(res);
+
+        return ApiSuccess.ok(res, "User logged in successfully", {
+            user: response.user,
+            csrfToken,
+            usedBackupCode: response.usedBackupCode,
+        });
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+export {
+    registerUser,
+    loginUser,
+    setupMfa,
+    enableMfa,
+    disableMfa,
+    verifyMfaLogin,
+    uploadImage,
+    getImageUrl,
+    deleteImage,
+    getUserProfile,
+    updateUserProfile,
+    logoutUser,
+    refreshToken,
+};

@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { Token } from "../models/Token.js";
+import ApiError from "../utils/ApiError.js";
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -54,5 +55,24 @@ export const rotateRefreshToken = async (oldRefreshToken, newRefreshToken, userI
     }
 
     return result;
+};
+
+export const generateMfaChallengeToken = (userId) => {
+    return jwt.sign({ id: userId, purpose: "mfa_verify" }, process.env.JWT_SECRET, { expiresIn: "5m" });
+};
+
+export const verifyMfaChallengeToken = (mfaToken) => {
+    try {
+        const decoded = jwt.verify(mfaToken, process.env.JWT_SECRET);
+        if (!decoded?.id || decoded.purpose !== "mfa_verify") {
+            throw ApiError.unauthorized("Invalid or expired MFA challenge");
+        }
+        return decoded;
+    } catch (error) {
+        if (error instanceof ApiError) {
+            throw error;
+        }
+        throw ApiError.unauthorized("Invalid or expired MFA challenge");
+    }
 };
 

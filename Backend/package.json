@@ -27,6 +27,9 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.20.0",
     "multer": "^2.0.2",
+    "nodemailer": "^10.6.8",
+    "otplib": "^13.6.0",
+    "qrcode": "^1.5.4",
     "winston": "^3.19.0"
   },
   "devDependencies": {
