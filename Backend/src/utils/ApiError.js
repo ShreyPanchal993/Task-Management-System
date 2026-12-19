@@ -43,6 +43,10 @@ class ApiError extends Error {
         return new ApiError(httpStatus.NOT_FOUND, message);
     }
 
+    static locked(message = "Locked") {
+        return new ApiError(httpStatus.LOCKED || 423, message);
+    }
+
     static internal(message = "Internal Server Error") {
         return new ApiError(httpStatus.INTERNAL_SERVER_ERROR, message);
     }

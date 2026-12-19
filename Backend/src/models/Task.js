@@ -93,6 +93,10 @@ const taskSchema = new mongoose.Schema(
             type: Date,
             default: Date.now
         },
+        dueReminderSentAt: {
+            type: Date,
+            default: null
+        },
         assignedTo: [
             {
                 type: mongoose.Schema.Types.ObjectId, ref: "User"
@@ -129,6 +133,7 @@ taskSchema.index({ createdAt: -1 });
 taskSchema.index({ assignedTo: 1, status: 1 });
 taskSchema.index({ status: 1, dueDate: 1 });
 taskSchema.index({ status: 1, lastActivityAt: 1 });
+taskSchema.index({ status: 1, dueReminderSentAt: 1, dueDate: 1 });
 
 const Task = mongoose.model('Task', taskSchema);
 

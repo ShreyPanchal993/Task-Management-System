@@ -9,6 +9,8 @@ import uploadImage from "../../utils/uploadImage.js";
 import { HiCheckCircle, HiUsers, HiClipboardList, HiChartBar } from 'react-icons/hi';
 import { LuArrowLeft, LuEye, LuEyeOff } from "react-icons/lu";
 import ThemeToggle from "../../components/ThemeToggle";
+import TurnstileWidget from "../../components/TurnstileWidget";
+import { isTurnstileConfigured } from "../../utils/turnstile";
 
 const getPasswordStrength = (pwd) => {
   if (!pwd) return null;
@@ -30,6 +32,8 @@ const SignUp = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -67,6 +71,11 @@ const SignUp = () => {
       return;
     }
 
+    if (isTurnstileConfigured && !turnstileToken) {
+      setError("Please complete the security verification check.");
+      return;
+    }
+
     setError("");
     setIsLoading(true);
 
@@ -76,6 +85,7 @@ const SignUp = () => {
         email,
         password,
         profilePicture: uploadedImageUrl,
+        ...(isTurnstileConfigured ? { turnstileToken } : {}),
       });
 
       let { user } = response.data.data;
@@ -107,6 +117,10 @@ const SignUp = () => {
         signupError.message ||
         "Something went wrong. Please try again later.";
       setError(message);
+      if (isTurnstileConfigured) {
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -250,6 +264,8 @@ const SignUp = () => {
                     {error}
                   </div>
                 )}
+
+                <TurnstileWidget onTokenChange={setTurnstileToken} resetKey={turnstileResetKey} />
 
                 <button type="submit" disabled={isLoading} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                   {isLoading ? "Creating Account..." : "Create Account"}

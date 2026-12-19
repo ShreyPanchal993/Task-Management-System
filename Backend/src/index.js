@@ -11,8 +11,10 @@ import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import taskRoutes from "./routes/taskRoutes.js";
 import timelineRoutes from "./routes/timelineRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import startKeepAliveJob from "./jobs/keepAlive.js";
+import startReminderJob from "./jobs/reminderJob.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -106,6 +108,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/tasks', taskRoutes);
 app.use('/api/timeline', timelineRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/reports', reportRoutes);
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
@@ -132,4 +135,5 @@ const PORT = process.env.PORT || 8000;
 app.listen(PORT, () => {
     logger.info(`Server running on PORT: ${PORT}`);
     startKeepAliveJob();
+    startReminderJob();
 });

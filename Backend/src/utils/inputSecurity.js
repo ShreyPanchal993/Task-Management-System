@@ -69,7 +69,7 @@ export const normalizeUserInput = ({ name, email, profilePicture }) => {
     };
 };
 
-export const normalizeProfileUpdateInput = ({ name, email, profilePicture }) => {
+export const normalizeProfileUpdateInput = ({ name, email, profilePicture, emailPreferences }) => {
     assertNoHtml(name, "Name");
     assertNoHtml(email, "Email");
 
@@ -85,6 +85,18 @@ export const normalizeProfileUpdateInput = ({ name, email, profilePicture }) => 
 
     if (typeof profilePicture !== "undefined") {
         normalizedData.profilePicture = normalizeProfilePicture(profilePicture);
+    }
+
+    if (emailPreferences && typeof emailPreferences === "object") {
+        if (typeof emailPreferences.assignments === "boolean") {
+            normalizedData["emailPreferences.assignments"] = emailPreferences.assignments;
+        }
+        if (typeof emailPreferences.blockers === "boolean") {
+            normalizedData["emailPreferences.blockers"] = emailPreferences.blockers;
+        }
+        if (typeof emailPreferences.dueReminders === "boolean") {
+            normalizedData["emailPreferences.dueReminders"] = emailPreferences.dueReminders;
+        }
     }
 
     return normalizedData;

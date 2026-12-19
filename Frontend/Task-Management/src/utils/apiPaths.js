@@ -10,6 +10,10 @@ export const API_PATHS = {
         LOGOUT: "/api/auth/logout", // Logout API endpoint
         REFRESH_TOKEN: "/api/auth/refresh-token", // Refresh token API endpoint
         GET_PROFILE: "/api/auth/profile", // Get user profile API endpoint
+        MFA_SETUP: "/api/auth/mfa/setup",
+        MFA_ENABLE: "/api/auth/mfa/enable",
+        MFA_DISABLE: "/api/auth/mfa/disable",
+        MFA_VERIFY: "/api/auth/mfa/verify",
     },
 
     IMAGE: {
@@ -51,5 +55,12 @@ export const API_PATHS = {
         CREATE_BIFURCATION: "/api/timeline",
         UPDATE_BIFURCATION: (id) => `/api/timeline/${id}`,
         DELETE_BIFURCATION: (id) => `/api/timeline/${id}`,
+    },
+
+    NOTIFICATIONS: {
+        GET_ALL: "/api/notifications",
+        MARK_READ: (id) => `/api/notifications/${id}/read`,
+        MARK_ALL_READ: "/api/notifications/read-all",
+        DELETE: (id) => `/api/notifications/${id}`,
     },
 };
