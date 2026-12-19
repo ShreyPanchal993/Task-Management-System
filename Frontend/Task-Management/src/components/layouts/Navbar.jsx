@@ -12,6 +12,8 @@ import uploadImage from '../../utils/uploadImage';
 import Avatar from '../Avatar';
 import { extractS3Key } from '../../utils/helper';
 import ThemeToggle from '../ThemeToggle';
+import NotificationBell from '../NotificationBell';
+import MfaSettingsSection from '../MfaSettingsSection';
 
 const Navbar = ({ activeMenu }) => {
     const [openSideMenu, setOpenSideMenu] = useState(false);
@@ -28,6 +30,11 @@ const Navbar = ({ activeMenu }) => {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [profilePicture, setProfilePicture] = useState(null);
     const [removeProfilePicture, setRemoveProfilePicture] = useState(false);
+    const [emailPreferences, setEmailPreferences] = useState({
+        assignments: true,
+        blockers: true,
+        dueReminders: true,
+    });
     const [error, setError] = useState('');
     const [passwordError, setPasswordError] = useState('');
 
@@ -65,6 +72,11 @@ const Navbar = ({ activeMenu }) => {
         setConfirmPassword('');
         setProfilePicture(null);
         setRemoveProfilePicture(false);
+        setEmailPreferences({
+            assignments: user?.emailPreferences?.assignments ?? true,
+            blockers: user?.emailPreferences?.blockers ?? true,
+            dueReminders: user?.emailPreferences?.dueReminders ?? true,
+        });
         setError('');
         setPasswordError('');
         setShowPasswordSection(false);
@@ -107,6 +119,7 @@ const Navbar = ({ activeMenu }) => {
                 name,
                 email,
                 profilePicture: imageKey,
+                emailPreferences,
             });
 
             updateUser(response.data.data);
@@ -171,6 +184,7 @@ const Navbar = ({ activeMenu }) => {
                 </div>
 
                 <div className="flex items-center gap-3 md:gap-4">
+                    <NotificationBell />
                     <ThemeToggle />
 
                     <div className="hidden md:block text-right">
@@ -252,8 +266,8 @@ const Navbar = ({ activeMenu }) => {
                             existingImageUrl={removeProfilePicture ? null : user?.profilePicture}
                             onRemoveExisting={setRemoveProfilePicture}
                         />
-                        <h3 className="mt-3 text-base font-semibold text-gray-900">{user?.name}</h3>
-                        <span className="text-xs text-gray-400">{user?.email}</span>
+                        <h3 className="mt-3 text-base font-semibold text-slate-900 dark:text-slate-100">{user?.name}</h3>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</span>
                     </div>
 
                     <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
@@ -271,6 +285,41 @@ const Navbar = ({ activeMenu }) => {
                             placeholder="Enter your email"
                             type="email"
                         />
+                    </div>
+
+                    <div className="border-t soft-divider mt-4 pt-4">
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 mb-2.5">
+                            Email Notifications
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {[
+                                { key: "assignments", label: "Assignments" },
+                                { key: "blockers", label: "Blocker Alerts" },
+                                { key: "dueReminders", label: "24h Reminders" },
+                            ].map((pref) => {
+                                const enabled = Boolean(emailPreferences[pref.key]);
+                                return (
+                                    <label
+                                        key={pref.key}
+                                        className="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer transition-colors"
+                                        style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+                                    >
+                                        <span>{pref.label}</span>
+                                        <input
+                                            type="checkbox"
+                                            checked={enabled}
+                                            onChange={(e) =>
+                                                setEmailPreferences((prev) => ({
+                                                    ...prev,
+                                                    [pref.key]: e.target.checked,
+                                                }))
+                                            }
+                                            className="w-4 h-4 accent-blue-600 rounded cursor-pointer"
+                                        />
+                                    </label>
+                                );
+                            })}
+                        </div>
                     </div>
 
                     <div className="border-t soft-divider mt-4 pt-4">
@@ -335,7 +384,7 @@ const Navbar = ({ activeMenu }) => {
                                 </div>
 
                                 {passwordError && (
-                                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-xs rounded-2xl px-3 py-2">
+                                    <div className="flex items-center gap-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs rounded-2xl px-3 py-2">
                                         <span>!</span> {passwordError}
                                     </div>
                                 )}
@@ -347,8 +396,10 @@ const Navbar = ({ activeMenu }) => {
                         )}
                     </div>
 
+                    <MfaSettingsSection />
+
                     {error && (
-                        <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-600 text-xs rounded-2xl px-3 py-2 mt-3">
+                        <div className="flex items-center gap-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs rounded-2xl px-3 py-2 mt-3">
                             <span>!</span> {error}
                         </div>
                     )}

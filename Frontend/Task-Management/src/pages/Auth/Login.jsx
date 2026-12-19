@@ -1,5 +1,6 @@
 import React, { useContext, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 import { validateEmail } from "../../utils/helper";
 import axiosInstance from "../../utils/axiosInstance.js";
 import { API_PATHS } from "../../utils/apiPaths.js";
@@ -8,11 +9,17 @@ import useServerStatus from "../../utils/useServerStatus.js";
 import { HiCheckCircle, HiUsers, HiClipboardList, HiChartBar } from 'react-icons/hi';
 import { LuArrowLeft, LuEye, LuEyeOff } from "react-icons/lu";
 import ThemeToggle from "../../components/ThemeToggle";
+import TurnstileWidget from "../../components/TurnstileWidget";
+import { isTurnstileConfigured } from "../../utils/turnstile";
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [mfaToken, setMfaToken] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -33,6 +40,11 @@ const Login = () => {
       return;
     }
 
+    if (isTurnstileConfigured && !turnstileToken) {
+      setError("Please complete the security verification check.");
+      return;
+    }
+
     setError("");
     setIsLoading(true);
 
@@ -40,13 +52,20 @@ const Login = () => {
       const response = await axiosInstance.post(API_PATHS.AUTH.LOGIN, {
         email,
         password,
+        ...(isTurnstileConfigured ? { turnstileToken } : {}),
       });
 
-      const { user } = response.data.data;
+      const data = response.data.data;
 
-      if (user) {
-        updateUser(user);
-        navigate(user.role === "admin" || user.role === "super_admin" ? "/admin/dashboard" : "/user/dashboard");
+      if (data?.mfaRequired && data?.mfaToken) {
+        setMfaToken(data.mfaToken);
+        setMfaCode("");
+        return;
+      }
+
+      if (data?.user) {
+        updateUser(data.user);
+        navigate(data.user.role === "admin" || data.user.role === "super_admin" ? "/admin/dashboard" : "/user/dashboard");
       }
     } catch (loginError) {
       const message =
@@ -54,10 +73,52 @@ const Login = () => {
         loginError.message ||
         "Something went wrong. Please try again later.";
       setError(message);
+      if (isTurnstileConfigured) {
+        setTurnstileToken("");
+        setTurnstileResetKey((prev) => prev + 1);
+      }
     } finally {
       setIsLoading(false);
     }
   }
+
+  const handleVerifyMfa = async (e) => {
+    e.preventDefault();
+
+    if (!mfaCode.trim()) {
+      setError("Please enter your 6-digit authentication code or backup code.");
+      return;
+    }
+
+    setError("");
+    setIsLoading(true);
+
+    try {
+      const response = await axiosInstance.post(API_PATHS.AUTH.MFA_VERIFY, {
+        mfaToken,
+        code: mfaCode.trim(),
+      });
+
+      const { user, usedBackupCode } = response.data.data;
+
+      if (usedBackupCode) {
+        toast("Backup code accepted. Remember to save your remaining codes.", { icon: "🔐" });
+      }
+
+      if (user) {
+        updateUser(user);
+        navigate(user.role === "admin" || user.role === "super_admin" ? "/admin/dashboard" : "/user/dashboard");
+      }
+    } catch (mfaError) {
+      const message =
+        mfaError.response?.data?.message ||
+        mfaError.message ||
+        "Verification failed. Please try again.";
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <div className="auth-shell">
@@ -113,10 +174,59 @@ const Login = () => {
                 <ThemeToggle />
               </div>
 
-              <p className="soft-label">Welcome Back</p>
-              <h3 className="text-3xl font-semibold text-slate-900 dark:text-white mt-2">Sign In</h3>
-              <p className="text-slate-500 dark:text-slate-400 mt-2 mb-5">Enter your credentials to access your workspace.</p>
+              <p className="soft-label">{mfaToken ? "Two-Factor Verification" : "Welcome Back"}</p>
+              <h3 className="text-3xl font-semibold text-slate-900 dark:text-white mt-2">
+                {mfaToken ? "Verify Identity" : "Sign In"}
+              </h3>
+              <p className="text-slate-500 dark:text-slate-400 mt-2 mb-5">
+                {mfaToken
+                  ? "Enter the 6-digit code from your authenticator app or a backup recovery code."
+                  : "Enter your credentials to access your workspace."}
+              </p>
 
+              {mfaToken ? (
+                <form onSubmit={handleVerifyMfa} className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                      Authentication Code
+                    </label>
+                    <input
+                      className="form-input mt-0 font-mono text-center tracking-[0.28em]"
+                      placeholder="123456 or XXXX-XXXX"
+                      type="text"
+                      autoFocus
+                      value={mfaCode}
+                      onChange={(e) => setMfaCode(e.target.value)}
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="rounded-2xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                      {error}
+                    </div>
+                  )}
+
+                  <button type="submit" disabled={isLoading} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
+                    {isLoading ? "Verifying..." : "Verify & Sign In"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMfaToken("");
+                      setMfaCode("");
+                      setError("");
+                      if (isTurnstileConfigured) {
+                        setTurnstileToken("");
+                        setTurnstileResetKey((prev) => prev + 1);
+                      }
+                    }}
+                    className="btn-secondary w-full"
+                  >
+                    Back to Sign In
+                  </button>
+                </form>
+              ) : (
               <form onSubmit={handleLogin} className="space-y-3.5">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Email</label>
@@ -156,6 +266,8 @@ const Login = () => {
                   </div>
                 )}
 
+                <TurnstileWidget onTokenChange={setTurnstileToken} resetKey={turnstileResetKey} />
+
                 <button type="submit" disabled={isLoading} className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed">
                   {isLoading ? "Signing In..." : "Sign In"}
                 </button>
@@ -167,6 +279,7 @@ const Login = () => {
                   </Link>
                 </p>
               </form>
+              )}
             </div>
           </div>
         </div>

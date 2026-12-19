@@ -3,6 +3,14 @@ import * as userRepository from "../repositories/userRepository.js";
 import { normalizeBlockerReason, normalizeTaskInput } from "../utils/inputSecurity.js";
 import ApiError from "../utils/ApiError.js";
 import { canManageAllTasks } from "../utils/taskHelpers.js";
+import {
+    dispatchNotificationsNonBlocking,
+    isSmtpConfigured,
+    sendBlockerFlaggedEmail,
+    sendBlockerResolvedEmail,
+    sendTaskAssignedEmail,
+} from "./emailService.js";
+import { createInAppNotifications } from "./notificationService.js";
 
 const MAX_ACTIVITY_LOG_ENTRIES = 30;
 
@@ -31,6 +39,75 @@ const assertCanUpdateProgress = (task, user, actionLabel = "update this task") =
     if (!canManageAllTasks(user) && !isUserAssignedToTask(task, user)) {
         throw ApiError.forbidden(`Unauthorized to ${actionLabel}`);
     }
+};
+
+const buildInAppNotificationMeta = (task, actor, eventType) => {
+    const actorName = actor?.name || "A teammate";
+    if (eventType === "assigned") {
+        return {
+            type: "task_assigned",
+            title: "New Task Assigned",
+            message: `${actorName} assigned you to "${task.title}"`,
+        };
+    }
+    if (eventType === "blocked") {
+        return {
+            type: "blocker_flagged",
+            title: "Task Flagged as Blocked",
+            message: `${actorName} blocked "${task.title}": ${task.blockerReason || "Blocker reported"}`,
+        };
+    }
+    return {
+        type: "blocker_resolved",
+        title: "Blocker Resolved",
+        message: `${actorName} resolved the blocker on "${task.title}"`,
+    };
+};
+
+const notifyAssignedUsers = async (task, userIds = [], actor, emailType = "assigned") => {
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+        return;
+    }
+
+    const actorId = actor?._id?.toString();
+    const targetIds = [...new Set(userIds.map((id) => (id?._id || id)?.toString()).filter((id) => id && id !== actorId))];
+    if (targetIds.length === 0) return;
+
+    const meta = buildInAppNotificationMeta(task, actor, emailType);
+    const inAppPromise = createInAppNotifications({
+        recipientIds: targetIds,
+        actorId: actor?._id || null,
+        taskId: task._id,
+        ...meta,
+    });
+
+    if (!isSmtpConfigured()) {
+        await inAppPromise;
+        return;
+    }
+
+    const users = await userRepository.getUsersByIds(targetIds);
+
+    const emails = users
+        .filter((recipient) => {
+            if (!recipient?.email) return false;
+            if (emailType === "assigned") return recipient.emailPreferences?.assignments !== false;
+            return recipient.emailPreferences?.blockers !== false;
+        })
+        .map((recipient) => {
+            if (emailType === "assigned") {
+                return sendTaskAssignedEmail({ recipient, task, assignedByName: actor?.name });
+            }
+            if (emailType === "blocked") {
+                return sendBlockerFlaggedEmail({ recipient, task, flaggedByName: actor?.name });
+            }
+            return sendBlockerResolvedEmail({ recipient, task, resolvedByName: actor?.name });
+        });
+
+    await Promise.all([
+        inAppPromise,
+        dispatchNotificationsNonBlocking(emails, emailType),
+    ]);
 };
 
 const validateTaskAssignments = async (actor, assignedTo = []) => {
@@ -99,6 +176,7 @@ const createTask = async (taskData, actor) => {
     ];
 
     const newTask = await taskRepository.createTask(normalizedTaskData);
+    void notifyAssignedUsers(newTask, normalizedTaskData.assignedTo || [], actor, "assigned");
     return newTask;
 }; 
 
@@ -108,6 +186,12 @@ const updateTask = async (task, taskData, user) => {
     }
 
     const normalizedTaskData = normalizeTaskInput(taskData);
+    const prevAssigneeIds = new Set(
+        (task.assignedTo || []).map((u) => (u._id || u).toString())
+    );
+    const dueDateChanged =
+        normalizedTaskData.dueDate &&
+        new Date(normalizedTaskData.dueDate).getTime() !== new Date(task.dueDate).getTime();
 
     task.title = normalizedTaskData.title || task.title;
     task.description = typeof normalizedTaskData.description !== "undefined"
@@ -115,20 +199,30 @@ const updateTask = async (task, taskData, user) => {
         : task.description;
     task.priority = normalizedTaskData.priority || task.priority;
     task.dueDate = normalizedTaskData.dueDate || task.dueDate;
+    if (dueDateChanged) {
+        task.dueReminderSentAt = null;
+    }
     if (typeof normalizedTaskData.estimatedHours !== "undefined") {
         task.estimatedHours = normalizedTaskData.estimatedHours;
     }
     task.todoChecklist = normalizedTaskData.todoChecklist || task.todoChecklist;
     task.attachments = normalizedTaskData.attachments || task.attachments;
 
+    let newlyAssignedIds = [];
     if (normalizedTaskData.assignedTo) {
         await validateTaskAssignments(user, normalizedTaskData.assignedTo);
+        newlyAssignedIds = normalizedTaskData.assignedTo.filter(
+            (id) => !prevAssigneeIds.has(id.toString())
+        );
         task.assignedTo = normalizedTaskData.assignedTo;
     }
 
     appendActivity(task, user._id, "updated", "Updated task details");
 
     const updatedTask = await taskRepository.updateTask(task);
+    if (newlyAssignedIds.length > 0) {
+        void notifyAssignedUsers(updatedTask, newlyAssignedIds, user, "assigned");
+    }
     return updatedTask;
 };
 
@@ -174,6 +268,12 @@ const updateTaskStatus = async (task, status, user, blockerReason = "") => {
     }
 
     const updatedTask = await taskRepository.updateTaskStatus(task);
+    if (status === "Blocked") {
+        const recipients = [task.createdBy, ...(task.assignedTo || [])].filter(Boolean);
+        void notifyAssignedUsers(updatedTask, recipients, user, "blocked");
+    } else if (prevStatus === "Blocked") {
+        void notifyAssignedUsers(updatedTask, task.assignedTo || [], user, "unblocked");
+    }
     return updatedTask;
 };
 
@@ -208,6 +308,12 @@ const updateTaskBlocker = async (task, { blocked, reason = "" }, user) => {
     }
 
     const updatedTask = await taskRepository.updateTaskStatus(task);
+    if (blocked) {
+        const recipients = [task.createdBy, ...(task.assignedTo || [])].filter(Boolean);
+        void notifyAssignedUsers(updatedTask, recipients, user, "blocked");
+    } else {
+        void notifyAssignedUsers(updatedTask, task.assignedTo || [], user, "unblocked");
+    }
     return updatedTask;
 };
 
