@@ -1,4 +1,4 @@
-import React, { useContext } from "react";
+import React, { Suspense, lazy, useContext } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -8,22 +8,22 @@ import {
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 
-import Login from "./pages/Auth/Login";
-import SignUp from "./pages/Auth/SignUp";
 import LandingPage from "./pages/Public/LandingPage";
-import Dashboard from "./pages/Admin/Dashboard";
-import ManageTasks from "./pages/Admin/ManageTasks";
-import CreateTask from "./pages/Admin/CreateTask";
-import ManageUsers from "./pages/Admin/ManageUsers";
-
-import UserDashboard from "./pages/User/UserDashboard";
-import MyTasks from "./pages/User/MyTasks";
-import ViewTaskDetails from "./pages/User/ViewTaskDetails";
-import TaskTimeline from "./pages/Shared/TaskTimeline";
-
+import LoadingSpinner from "./components/LoadingSpinner";
 import PrivateRoute from "./routes/PrivateRoute";
 import UserProvider, { UserContext } from "./context/userContext";
 import { ThemeProvider } from "./context/ThemeContext";
+
+const Login = lazy(() => import("./pages/Auth/Login"));
+const SignUp = lazy(() => import("./pages/Auth/SignUp"));
+const Dashboard = lazy(() => import("./pages/Admin/Dashboard"));
+const ManageTasks = lazy(() => import("./pages/Admin/ManageTasks"));
+const CreateTask = lazy(() => import("./pages/Admin/CreateTask"));
+const ManageUsers = lazy(() => import("./pages/Admin/ManageUsers"));
+const UserDashboard = lazy(() => import("./pages/User/UserDashboard"));
+const MyTasks = lazy(() => import("./pages/User/MyTasks"));
+const ViewTaskDetails = lazy(() => import("./pages/User/ViewTaskDetails"));
+const TaskTimeline = lazy(() => import("./pages/Shared/TaskTimeline"));
 
 const App = () => {
   return (
@@ -31,7 +31,8 @@ const App = () => {
       <UserProvider>
         <div>
           <Router>
-            <Routes>
+            <Suspense fallback={<LoadingSpinner className="min-h-screen" />}>
+              <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signUp" element={<SignUp />} />
@@ -55,7 +56,8 @@ const App = () => {
 
               {/* Default Route */}
               <Route path="*" element={<Navigate to="/" />} />
-            </Routes>
+              </Routes>
+            </Suspense>
           </Router>
         </div>
 
