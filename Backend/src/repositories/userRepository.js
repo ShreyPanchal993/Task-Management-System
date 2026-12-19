@@ -105,7 +105,7 @@ const getUsers = async () => {
 };
 
 const getUsersByIds = async (userIds = []) => {
-    return User.find({ _id: { $in: userIds } }).select("_id role").lean();
+    return User.find({ _id: { $in: userIds } }).select("_id name email role emailPreferences").lean();
 };
 
 const getUserById = async (userId) => {

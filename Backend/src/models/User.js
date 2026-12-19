@@ -24,6 +24,47 @@ const userSchema = new mongoose.Schema(
             enum: ["super_admin", "admin", "member"],
             default: "member"
         },
+        emailPreferences: {
+            assignments: { type: Boolean, default: true },
+            blockers: { type: Boolean, default: true },
+            dueReminders: { type: Boolean, default: true },
+        },
+        failedLoginAttempts: {
+            type: Number,
+            default: 0,
+        },
+        lockUntil: {
+            type: Date,
+            default: null,
+        },
+        mfaEnabled: {
+            type: Boolean,
+            default: false,
+        },
+        mfaSecretEncrypted: {
+            type: String,
+            default: null,
+        },
+        mfaPendingSecretEncrypted: {
+            type: String,
+            default: null,
+        },
+        mfaBackupCodes: {
+            type: [String],
+            default: [],
+        },
+        mfaFailedAttempts: {
+            type: Number,
+            default: 0,
+        },
+        mfaLockUntil: {
+            type: Date,
+            default: null,
+        },
+        mfaLastUsedStep: {
+            type: Number,
+            default: null,
+        },
     },{
         timestamps: true
     },
