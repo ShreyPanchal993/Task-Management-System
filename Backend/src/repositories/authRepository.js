@@ -24,7 +24,21 @@ const registerUser = async (userDetails) => {
         email: user.email,
         profilePicture: user.profilePicture,
         role: user.role,
+        emailPreferences: user.emailPreferences,
+        mfaEnabled: Boolean(user.mfaEnabled),
     };
+};
+
+const findUserByEmail = async (email) => {
+    return User.findOne({ email });
+};
+
+const updateLoginSecurityState = async (userId, { failedLoginAttempts, lockUntil }) => {
+    return User.findByIdAndUpdate(
+        userId,
+        { $set: { failedLoginAttempts, lockUntil } },
+        { new: true }
+    );
 };
 
 const loginUser = async (email, password) => {
@@ -45,13 +59,37 @@ const loginUser = async (email, password) => {
         email: user.email,
         role: user.role,
         profilePicture: user.profilePicture,
+        emailPreferences: user.emailPreferences,
     };
+};
+
+const findUserByIdWithMfa = async (userId) => {
+    return User.findById(userId);
+};
+
+const updateUserMfaState = async (userId, updateFields) => {
+    return User.findByIdAndUpdate(
+        userId,
+        { $set: updateFields },
+        { new: true }
+    );
+};
+
+const consumeMfaBackupCode = async (userId, hashedCode) => {
+    return User.findOneAndUpdate(
+        { _id: userId, mfaBackupCodes: hashedCode },
+        {
+            $pull: { mfaBackupCodes: hashedCode },
+            $set: { mfaFailedAttempts: 0, mfaLockUntil: null },
+        },
+        { new: true }
+    );
 };
 
 const getUserProfile = async (userId) => {
     // A profile is a client-facing DTO, not a raw MongoDB document.
     const user = await User.findById(userId)
-        .select("name email profilePicture role -_id")
+        .select("name email profilePicture role emailPreferences mfaEnabled -_id")
         .lean();
 
     if (!user) {
@@ -66,7 +104,7 @@ const updateUserProfileById = async (userId, updateData) => {
         new: true,
         runValidators: true,
     })
-        .select("name email profilePicture role -_id")
+        .select("name email profilePicture role emailPreferences mfaEnabled -_id")
         .lean();
 
     if (!user) {
@@ -86,4 +124,15 @@ const getUserWithPassword = async (userId) => {
     return user;
 };
 
-export { registerUser, loginUser, getUserProfile, getUserWithPassword, updateUserProfileById };
+export {
+    registerUser,
+    loginUser,
+    findUserByEmail,
+    findUserByIdWithMfa,
+    updateLoginSecurityState,
+    updateUserMfaState,
+    consumeMfaBackupCode,
+    getUserProfile,
+    getUserWithPassword,
+    updateUserProfileById,
+};

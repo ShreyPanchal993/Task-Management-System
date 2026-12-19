@@ -1,20 +1,36 @@
 import express from "express";
 import * as authController from "../controllers/authController.js";
-import { protect } from "../middlewares/authMiddleware.js"
+import { protect } from "../middlewares/authMiddleware.js";
 import upload from "../middlewares/uploadMiddleware.js";
 import { issueCsrfToken, requireCsrfProtection } from "../utils/csrf.js";
 import { validateRequest } from "../middlewares/validateRequest.js";
 import { authLimiter, refreshLimiter, uploadLimiter } from "../middlewares/rateLimiters.js";
-import { loginSchema, registerSchema, updateProfileSchema } from "../validations/authValidation.js";
+import { verifyTurnstileToken } from "../middlewares/turnstileMiddleware.js";
+import {
+    disableMfaSchema,
+    enableMfaSchema,
+    loginSchema,
+    registerSchema,
+    updateProfileSchema,
+    verifyMfaSchema,
+} from "../validations/authValidation.js";
 
 const router = express.Router();
 
 // Auth Routes
 router.get("/csrf-token", issueCsrfToken);
 
-router.post("/register", authLimiter, requireCsrfProtection, validateRequest(registerSchema), authController.registerUser);
+router.post("/register", authLimiter, requireCsrfProtection, validateRequest(registerSchema), verifyTurnstileToken, authController.registerUser);
 
-router.post("/login", authLimiter, requireCsrfProtection, validateRequest(loginSchema), authController.loginUser);
+router.post("/login", authLimiter, requireCsrfProtection, validateRequest(loginSchema), verifyTurnstileToken, authController.loginUser);
+
+router.post("/mfa/verify", authLimiter, requireCsrfProtection, validateRequest(verifyMfaSchema), authController.verifyMfaLogin);
+
+router.post("/mfa/setup", authLimiter, protect, requireCsrfProtection, authController.setupMfa);
+
+router.post("/mfa/enable", authLimiter, protect, requireCsrfProtection, validateRequest(enableMfaSchema), authController.enableMfa);
+
+router.post("/mfa/disable", authLimiter, protect, requireCsrfProtection, validateRequest(disableMfaSchema), authController.disableMfa);
 
 router.post("/logout", requireCsrfProtection, authController.logoutUser);
 

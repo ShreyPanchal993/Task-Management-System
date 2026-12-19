@@ -25,7 +25,8 @@ A full-stack task management application with role-based access control, real-ti
 
 ### General Features
 - **Authentication**: Secure JWT-based authentication
-- **Profile Management**: Upload and manage profile pictures
+- **Profile Management**: Upload and manage profile pictures and email notification preferences (`assignments`, `blockers`, `dueReminders`)
+- **Email & In-App Notifications (Google SMTP + Bell Center)**: Automatic non-blocking email and in-app notifications (`NotificationBell` in Navbar) for task assignments, blocker flags/resolutions, and 24-hour due-soon reminders
 - **Task Priorities**: Low, Medium, High priority levels
 - **Due Date Tracking**: Monitor overdue tasks
 - **File Attachments**: Add links/attachments to tasks
@@ -37,7 +38,7 @@ A full-stack task management application with role-based access control, real-ti
 - **Node.js** with Express.js
 - **MongoDB** with Mongoose ODM
 - **JWT** for authentication
-- **Multer** for file uploads
+- **Nodemailer** for Google SMTP email notifications & reminders
 - **ExcelJS** for report generation
 - **bcryptjs** for password hashing
 
@@ -153,7 +154,11 @@ The frontend will run on `http://localhost:5173`
 
 ### Authentication
 - `POST /api/auth/register` - Register new user
-- `POST /api/auth/login` - User login
+- `POST /api/auth/login` - User login (returns `mfaRequired` challenge when TOTP MFA is enabled)
+- `POST /api/auth/mfa/verify` - Verify 6-digit TOTP or single-use backup code to complete MFA login
+- `POST /api/auth/mfa/setup` - Initialize TOTP MFA setup (returns QR code and setup key)
+- `POST /api/auth/mfa/enable` - Confirm 6-digit TOTP code to enable MFA and generate 8 backup codes
+- `POST /api/auth/mfa/disable` - Disable MFA after verifying password and TOTP/backup code
 - `GET /api/auth/profile` - Get user profile
 - `PATCH /api/auth/profile` - Update user profile
 - `POST /api/auth/upload-image` - Upload profile picture
@@ -175,6 +180,12 @@ The frontend will run on `http://localhost:5173`
 - `POST /api/timeline` - Create a timeline bifurcation (`member` for self on assigned tasks; `admin`/`super_admin` for any member)
 - `PUT /api/timeline/:id` - Update a timeline bifurcation (own for `member`; any for `admin`/`super_admin`)
 - `DELETE /api/timeline/:id` - Delete a timeline bifurcation (own for `member`; any for `admin`/`super_admin`)
+
+### Notifications
+- `GET /api/notifications` - Fetch user's in-app notifications and unread count
+- `PATCH /api/notifications/read-all` - Mark all notifications as read
+- `PATCH /api/notifications/:id/read` - Mark a notification as read
+- `DELETE /api/notifications/:id` - Delete a notification
 
 ### Users
 - `GET /api/users` - Get all users
@@ -238,7 +249,10 @@ CLIENT_URL=http://localhost:5173
 - Users report includes: name, email, total tasks, pending, in-progress, blocked, completed counts
 
 ## Security Features
-- JWT-based authentication
+- JWT-based authentication (`httpOnly` cookies + CSRF protection)
+- 4-attempt temporary account lockout on login (`failedLoginAttempts` and `lockUntil` on `User` model; returns `401` with remaining attempts on failures 1–3, `423 Locked` for 15 minutes on the 4th failed attempt, and resets on successful login)
+- TOTP Two-Factor Authentication (RFC 6238 via `otplib` + `qrcode`) with AES-256-GCM encrypted secrets (`MFA_ENCRYPTION_KEY`), 8 single-use SHA-256 hashed backup codes (atomically consumed), TOTP time-step replay protection (`mfaLastUsedStep`), short-lived `mfa_verify` challenge JWTs, and 4-attempt MFA lockout
+- Cloudflare Turnstile bot protection on Sign In and Sign Up (`verifyTurnstileToken` middleware + theme-aware `TurnstileWidget`)
 - Password hashing with bcryptjs
 - Protected routes with middleware
 - Role-based access control
