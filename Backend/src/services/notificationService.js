@@ -1,4 +1,5 @@
 import * as notificationRepository from "../repositories/notificationRepository.js";
+import { emitNotificationEvent } from "./notificationStreamService.js";
 import ApiError from "../utils/ApiError.js";
 import logger from "../config/logger.js";
 
@@ -33,7 +34,17 @@ const createInAppNotifications = async ({
     }));
 
     try {
-        return await notificationRepository.createNotifications(docs);
+        const createdDocs = await notificationRepository.createNotifications(docs);
+        if (Array.isArray(createdDocs)) {
+            createdDocs.forEach((doc) => {
+                if (doc?.recipient) {
+                    emitNotificationEvent(doc.recipient, "notifications:new", {
+                        notification: doc,
+                    });
+                }
+            });
+        }
+        return createdDocs;
     } catch (error) {
         logger.warn("Failed to create in-app notifications", {
             type,
@@ -52,11 +63,13 @@ const markAsRead = async (notificationId, userId) => {
     if (!updated) {
         throw ApiError.notFound("Notification not found");
     }
+    emitNotificationEvent(userId, "notifications:sync", { action: "read", id: notificationId });
     return updated;
 };
 
 const markAllAsRead = async (userId) => {
     await notificationRepository.markAllAsRead(userId);
+    emitNotificationEvent(userId, "notifications:sync", { action: "read_all" });
     return { markedAllRead: true };
 };
 
@@ -65,6 +78,7 @@ const deleteNotification = async (notificationId, userId) => {
     if (!deleted) {
         throw ApiError.notFound("Notification not found");
     }
+    emitNotificationEvent(userId, "notifications:sync", { action: "delete", id: notificationId });
     return { deleted: true, id: notificationId };
 };
 

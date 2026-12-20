@@ -5,6 +5,7 @@ import {
     renderBlockerFlaggedEmail,
     renderBlockerResolvedEmail,
     renderDueSoonReminderEmail,
+    renderMemberInviteEmail,
     renderTaskAssignedEmail,
 } from "../templates/emailTemplates.js";
 
@@ -140,6 +141,28 @@ export const sendDueSoonReminderEmail = async ({ recipient, task }) => {
         recipient,
         task,
         taskUrl: buildTaskUrl(task._id),
+    });
+
+    return sendMail({ to: recipient.email, ...content });
+};
+
+export const sendMemberInviteEmail = async ({
+    recipient,
+    inviterName,
+    role,
+    inviteCode,
+    expiresInHours = 24,
+}) => {
+    if (!recipient?.email) return { skipped: true };
+
+    const acceptUrl = `${getClientBaseUrl()}/accept-invite#code=${encodeURIComponent(inviteCode)}`;
+    const content = renderMemberInviteEmail({
+        inviteeName: recipient.name,
+        inviterName,
+        role,
+        inviteCode,
+        acceptUrl,
+        expiresInHours,
     });
 
     return sendMail({ to: recipient.email, ...content });

@@ -1,4 +1,5 @@
 import * as notificationService from "../services/notificationService.js";
+import { registerNotificationClient } from "../services/notificationStreamService.js";
 import ApiSuccess from "../utils/ApiSuccess.js";
 import ApiError from "../utils/ApiError.js";
 
@@ -49,8 +50,13 @@ const deleteNotification = async (req, res) => {
     }
 };
 
+const streamNotifications = (req, res) => {
+    registerNotificationClient(req.user._id, req, res);
+};
+
 export {
     getNotifications,
+    streamNotifications,
     markAsRead,
     markAllAsRead,
     deleteNotification,

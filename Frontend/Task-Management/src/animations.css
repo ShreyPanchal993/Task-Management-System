@@ -61,14 +61,101 @@
 .stagger-4 { animation-delay: 0.24s; }
 .stagger-5 { animation-delay: 0.3s; }
 
+@keyframes trackoraDrawTTop {
+  0% { stroke-dashoffset: 16; opacity: 0.4; }
+  40%, 75% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 16; opacity: 0.4; }
+}
+
+@keyframes trackoraDrawTStem {
+  0%, 15% { stroke-dashoffset: 16; opacity: 0.4; }
+  55%, 75% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 16; opacity: 0.4; }
+}
+
+@keyframes trackoraBorderOrbit {
+  0% { stroke-dashoffset: 240; stroke: #f59e0b; }
+  35% { stroke: #3b82f6; }
+  70% { stroke: #10b981; }
+  100% { stroke-dashoffset: 0; stroke: #f59e0b; }
+}
+
+@keyframes trackoraMorphT {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  32% { opacity: 0.95; transform: scale(0.96) rotate(0deg); }
+  48% { opacity: 0; transform: scale(0.72) rotate(45deg); }
+  68% { opacity: 0; transform: scale(0.72) rotate(-45deg); }
+  86% { opacity: 0.95; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes trackoraMorphTBar {
+  0%, 100% { stroke-dashoffset: 0; }
+  38%, 72% { stroke-dashoffset: 14; }
+}
+
+@keyframes trackoraMorphRingSpin {
+  from { transform: rotate(-90deg); }
+  to { transform: rotate(630deg); }
+}
+
+@keyframes trackoraMorphRingArc {
+  0%, 24% { stroke-dasharray: 2 108; opacity: 0; stroke: #3b82f6; }
+  40% { stroke-dasharray: 46 108; opacity: 1; stroke: #f59e0b; }
+  58% { stroke-dasharray: 66 108; opacity: 1; stroke: #3b82f6; }
+  74% { stroke-dasharray: 46 108; opacity: 1; stroke: #10b981; }
+  90%, 100% { stroke-dasharray: 2 108; opacity: 0; stroke: #3b82f6; }
+}
+
+.trackora-t-top {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: trackoraDrawTTop 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.trackora-t-stem {
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: trackoraDrawTStem 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.trackora-border-runner {
+  stroke-dasharray: 76 164;
+  stroke-dashoffset: 240;
+  animation: trackoraBorderOrbit 1.8s linear infinite;
+}
+
+.trackora-morph-t {
+  transform-origin: center;
+  animation: trackoraMorphT 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.trackora-morph-t-stroke {
+  stroke-dasharray: 14;
+  animation: trackoraMorphTBar 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.trackora-morph-circle {
+  transform-origin: center;
+  animation:
+    trackoraMorphRingSpin 2.4s linear infinite,
+    trackoraMorphRingArc 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
   .animate-slide-up,
   .animate-slide-down,
-  .animate-scale-in {
+  .animate-scale-in,
+  .trackora-t-top,
+  .trackora-t-stem,
+  .trackora-border-runner,
+  .trackora-morph-t,
+  .trackora-morph-t-stroke,
+  .trackora-morph-circle {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+    stroke-dashoffset: 0 !important;
   }
 
   * {

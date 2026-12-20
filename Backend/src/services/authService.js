@@ -11,6 +11,10 @@ import {
     hashBackupCode,
     normalizeBackupCode,
 } from "../utils/mfaSecurity.js";
+import {
+    decryptInviteCode,
+    verifyInviteCodeHash,
+} from "../utils/inviteSecurity.js";
 import ApiError from "../utils/ApiError.js";
 
 const registerUser = async (userDetails) => {
@@ -111,6 +115,10 @@ const loginUser = async (email, password, deviceInfo) => {
 
     if (!userDoc) {
         throw ApiError.unauthorized("Invalid email or password");
+    }
+
+    if (userDoc.inviteStatus === "pending") {
+        throw ApiError.forbidden("Please accept your email invitation to activate your account before signing in.");
     }
 
     const now = Date.now();
@@ -374,6 +382,72 @@ const verifyMfaLogin = async (mfaToken, code, deviceInfo) => {
     };
 };
 
+const validateInviteAndGetUser = async (code) => {
+    let decoded;
+    try {
+        decoded = decryptInviteCode(code);
+    } catch {
+        throw ApiError.badRequest("Invalid or tampered invitation code");
+    }
+
+    if (decoded.exp <= Date.now()) {
+        throw ApiError.badRequest("Invitation code has expired. Please ask an admin to resend your invitation.");
+    }
+
+    const userDoc = await authRepository.findUserByIdWithMfa(decoded.userId);
+    if (
+        !userDoc ||
+        userDoc.inviteStatus !== "pending" ||
+        userDoc.email !== decoded.email ||
+        !userDoc.inviteExpiresAt ||
+        new Date(userDoc.inviteExpiresAt).getTime() <= Date.now() ||
+        !verifyInviteCodeHash(code, userDoc.inviteTokenHash)
+    ) {
+        throw ApiError.badRequest("Invitation code is invalid, already used, or expired.");
+    }
+
+    return userDoc;
+};
+
+const validateInviteCode = async (code) => {
+    const userDoc = await validateInviteAndGetUser(code);
+    return {
+        valid: true,
+        email: userDoc.email,
+        name: userDoc.name,
+        role: userDoc.role,
+    };
+};
+
+const acceptInvite = async ({ code, password, name }, deviceInfo) => {
+    const userDoc = await validateInviteAndGetUser(code);
+
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(password, salt);
+
+    const normalizedName = name
+        ? normalizeUserInput({ name, email: userDoc.email }).name
+        : userDoc.name;
+
+    const updatedUserDoc = await authRepository.updateUserMfaState(userDoc._id, {
+        name: normalizedName,
+        password: hashedPassword,
+        inviteStatus: "active",
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        failedLoginAttempts: 0,
+        lockUntil: null,
+    });
+
+    const user = buildSanitizedUser(updatedUserDoc || userDoc);
+    const accessToken = tokens.generateToken(user.id);
+    const refreshToken = tokens.generateRefreshToken(user.id);
+
+    await tokens.saveRefreshToken(user.id, refreshToken, deviceInfo);
+
+    return { user, accessToken, refreshToken };
+};
+
 export {
     registerUser,
     loginUser,
@@ -381,6 +455,8 @@ export {
     enableMfa,
     disableMfa,
     verifyMfaLogin,
+    validateInviteCode,
+    acceptInvite,
     getUserProfile,
     updateUserProfile,
     logoutUser,

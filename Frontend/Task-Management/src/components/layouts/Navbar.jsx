@@ -16,12 +16,13 @@ import NotificationBell from '../NotificationBell';
 import MfaSettingsSection from '../MfaSettingsSection';
 
 const Navbar = ({ activeMenu }) => {
-    const [openSideMenu, setOpenSideMenu] = useState(false);
-    const [isCollapsed, setIsCollapsed] = useState(false);
+    const location = useLocation();
+    const [openMenuPath, setOpenMenuPath] = useState(null);
+    const openSideMenu = openMenuPath === location.pathname;
+    const setOpenSideMenu = (next) => setOpenMenuPath(next ? location.pathname : null);
     const [showProfileModal, setShowProfileModal] = useState(false);
     const [showPasswordSection, setShowPasswordSection] = useState(false);
     const { user, updateUser } = useContext(UserContext);
-    const location = useLocation();
 
     const [name, setName] = useState(user?.name || '');
     const [email, setEmail] = useState(user?.email || '');
@@ -38,16 +39,11 @@ const Navbar = ({ activeMenu }) => {
     const [error, setError] = useState('');
     const [passwordError, setPasswordError] = useState('');
 
-    // Close mobile drawer on route change
-    useEffect(() => {
-        setOpenSideMenu(false);
-    }, [location.pathname]);
-
     // Close mobile drawer on Escape key and lock background scroll
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
-                setOpenSideMenu(false);
+                setOpenMenuPath(null);
             }
         };
 
@@ -250,7 +246,7 @@ const Navbar = ({ activeMenu }) => {
                     <SideMenu
                         activeMenu={activeMenu}
                         isCollapsed={false}
-                        setIsCollapsed={setIsCollapsed}
+                        setIsCollapsed={() => {}}
                         isMobile={true}
                         onClose={() => setOpenSideMenu(false)}
                     />

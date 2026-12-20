@@ -1,6 +1,6 @@
 import React from 'react'
 
-const InfoCard = ({ icon, label, value, color }) => {
+const InfoCard = ({ label, value, color }) => {
   return (
     <div className="rounded-[20px] sm:rounded-[22px] border p-3 sm:p-4 min-w-0" style={{ background: "var(--surface-1)", borderColor: "var(--border-soft)" }}>
       <div className="flex items-center gap-2.5 sm:gap-3">

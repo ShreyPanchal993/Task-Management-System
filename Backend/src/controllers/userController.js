@@ -39,4 +39,24 @@ const updateUserRole = async (req, res) => {
     }
 };
 
-export {getUsers, getUserById, updateUserRole};
+const getUserAnalytics = async (req, res) => {
+    try {
+        const analytics = await userService.getUserAnalytics(req.params.id);
+        return ApiSuccess.ok(res, "User analytics fetched successfully", analytics);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+const inviteUser = async (req, res) => {
+    try {
+        const result = await userService.inviteUser(req.user, req.body);
+        return ApiSuccess.created(res, "Invitation created successfully", result);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+export {getUsers, getUserById, updateUserRole, getUserAnalytics, inviteUser};

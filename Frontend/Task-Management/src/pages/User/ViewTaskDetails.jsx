@@ -58,12 +58,14 @@ const ViewTaskDetails = () => {
   const [blockerReasonInput, setBlockerReasonInput] = useState("");
   const [isSubmittingBlocker, setIsSubmittingBlocker] = useState(false);
 
-  const getTaskDetailsByID = async () => {
-    try {
-      setLoading(true);
-      const response = await axiosInstance.get(API_PATHS.TASKS.GET_TASK_BY_ID(id));
+  useEffect(() => {
+    if (!id) return undefined;
 
-      if (response.data?.data) {
+    let active = true;
+    axiosInstance
+      .get(API_PATHS.TASKS.GET_TASK_BY_ID(id))
+      .then((response) => {
+        if (!active || !response.data?.data) return;
         const fetchedTask = response.data.data;
         setTask(fetchedTask);
 
@@ -77,19 +79,20 @@ const ViewTaskDetails = () => {
           nextParams.delete("action");
           setSearchParams(nextParams, { replace: true });
         }
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to load task details.");
-    } finally {
-      setLoading(false);
-    }
-  };
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error.response?.data?.message || "Failed to load task details.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  useEffect(() => {
-    if (id) {
-      getTaskDetailsByID();
-    }
-  }, [id]);
+    return () => {
+      active = false;
+    };
+  }, [id, searchParams, setSearchParams]);
 
   const updateTodoChecklist = async (index) => {
     const todoChecklist = (task?.todoChecklist || []).map((item, idx) =>

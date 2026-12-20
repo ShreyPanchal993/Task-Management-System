@@ -65,3 +65,17 @@ export const verifyMfaSchema = {
         code: Joi.string().trim().min(6).max(16).required(),
     }),
 };
+
+export const validateInviteSchema = {
+    body: Joi.object({
+        code: Joi.string().trim().min(20).max(2048).required(),
+    }),
+};
+
+export const acceptInviteSchema = {
+    body: Joi.object({
+        code: Joi.string().trim().min(20).max(2048).required(),
+        password: Joi.string().min(8).max(128).required(),
+        name: Joi.string().trim().min(2).max(100).optional(),
+    }),
+};

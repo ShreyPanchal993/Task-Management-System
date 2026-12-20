@@ -114,7 +114,7 @@ app.use('/api/reports', reportRoutes);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // Global error handler — catches any unhandled errors and returns structured JSON
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
     logger.error("Unhandled error", {
         method: req.method,
         url: req.originalUrl,

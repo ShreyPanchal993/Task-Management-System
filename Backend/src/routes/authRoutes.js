@@ -7,11 +7,13 @@ import { validateRequest } from "../middlewares/validateRequest.js";
 import { authLimiter, refreshLimiter, uploadLimiter } from "../middlewares/rateLimiters.js";
 import { verifyTurnstileToken } from "../middlewares/turnstileMiddleware.js";
 import {
+    acceptInviteSchema,
     disableMfaSchema,
     enableMfaSchema,
     loginSchema,
     registerSchema,
     updateProfileSchema,
+    validateInviteSchema,
     verifyMfaSchema,
 } from "../validations/authValidation.js";
 
@@ -25,6 +27,10 @@ router.post("/register", authLimiter, requireCsrfProtection, validateRequest(reg
 router.post("/login", authLimiter, requireCsrfProtection, validateRequest(loginSchema), verifyTurnstileToken, authController.loginUser);
 
 router.post("/mfa/verify", authLimiter, requireCsrfProtection, validateRequest(verifyMfaSchema), authController.verifyMfaLogin);
+
+router.post("/validate-invite", authLimiter, requireCsrfProtection, validateRequest(validateInviteSchema), authController.validateInvite);
+
+router.post("/accept-invite", authLimiter, requireCsrfProtection, validateRequest(acceptInviteSchema), authController.acceptInvite);
 
 router.post("/mfa/setup", authLimiter, protect, requireCsrfProtection, authController.setupMfa);
 
