@@ -107,9 +107,6 @@ const useServerStatus = () => {
       startWarmup();
     }
 
-    // Sync in case warmup already finished before this component mounted
-    setStatus(globalStatus);
-
     return () => {
       mounted.current = false;
       globalListeners.delete(listener);

@@ -4,9 +4,14 @@ import ApiError from "../utils/ApiError.js";
 
 const registerUser = async (userDetails) => {
     const { name, email, password, profilePicture, role } = userDetails;
-    const userExists = await User.exists({ email });
+    const existingUser = await User.findOne({ email }).select("inviteStatus").lean();
 
-    if (userExists) {
+    if (existingUser) {
+        if (existingUser.inviteStatus === "pending") {
+            throw ApiError.conflict(
+                "An invitation is already pending for this email. Please check your inbox and use your invitation link to activate your account."
+            );
+        }
         throw ApiError.conflict("User already exists with this email");
     }
 

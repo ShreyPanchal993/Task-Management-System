@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const ThemeContext = createContext({
     theme: 'light',
     isDark: false,
@@ -16,7 +17,7 @@ export const ThemeProvider = ({ children }) => {
             if (savedTheme === 'light' || savedTheme === 'dark') {
                 return savedTheme;
             }
-        } catch (e) {
+        } catch {
             // localStorage not available
         }
         if (typeof window !== 'undefined' && window.matchMedia) {
@@ -39,7 +40,7 @@ export const ThemeProvider = ({ children }) => {
 
         try {
             localStorage.setItem(THEME_STORAGE_KEY, theme);
-        } catch (e) {
+        } catch {
             // localStorage error
         }
     }, [theme, isDark]);
@@ -84,6 +85,7 @@ export const ThemeProvider = ({ children }) => {
     );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useTheme = () => useContext(ThemeContext);
 
 export default ThemeProvider;

@@ -65,6 +65,24 @@ const userSchema = new mongoose.Schema(
             type: Number,
             default: null,
         },
+        inviteStatus: {
+            type: String,
+            enum: ["active", "pending"],
+            default: "active",
+        },
+        inviteTokenHash: {
+            type: String,
+            default: null,
+        },
+        inviteExpiresAt: {
+            type: Date,
+            default: null,
+        },
+        invitedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
     },{
         timestamps: true
     },

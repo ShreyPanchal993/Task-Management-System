@@ -15,3 +15,11 @@ export const updateUserRoleSchema = {
         role: Joi.string().valid("admin", "member").required(),
     }),
 };
+
+export const inviteUserSchema = {
+    body: Joi.object({
+        name: Joi.string().trim().min(2).max(100).required(),
+        email: Joi.string().trim().email().max(255).required(),
+        role: Joi.string().valid("admin", "member").default("member"),
+    }),
+};

@@ -16,6 +16,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 
 const Login = lazy(() => import("./pages/Auth/Login"));
 const SignUp = lazy(() => import("./pages/Auth/SignUp"));
+const AcceptInvite = lazy(() => import("./pages/Auth/AcceptInvite"));
 const Dashboard = lazy(() => import("./pages/Admin/Dashboard"));
 const ManageTasks = lazy(() => import("./pages/Admin/ManageTasks"));
 const CreateTask = lazy(() => import("./pages/Admin/CreateTask"));
@@ -31,11 +32,12 @@ const App = () => {
       <UserProvider>
         <div>
           <Router>
-            <Suspense fallback={<LoadingSpinner className="min-h-screen" />}>
+            <Suspense fallback={<LoadingSpinner fullScreen className="min-h-screen" />}>
               <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signUp" element={<SignUp />} />
+              <Route path="/accept-invite" element={<AcceptInvite />} />
               <Route path="/app" element={<Root />} />
 
               {/* Admin Routes */}

@@ -54,27 +54,31 @@ const UserDashboard = () => {
     ]);
   };
 
-  const getDashboardData = async () => {
-    try {
-      setLoading(true);
-      const response = await axiosInstance.get(API_PATHS.TASKS.GET_USER_DASHBOARD_DATA);
-      if (response.data?.data) {
-        setDashboardData(response.data.data);
-        prepareChartData(response.data.data?.charts || null);
-      }
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to load dashboard data.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const onSeeMore = () => {
     navigate("/user/tasks");
   };
 
   useEffect(() => {
-    getDashboardData();
+    let active = true;
+    axiosInstance
+      .get(API_PATHS.TASKS.GET_USER_DASHBOARD_DATA)
+      .then((response) => {
+        if (active && response.data?.data) {
+          setDashboardData(response.data.data);
+          prepareChartData(response.data.data?.charts || null);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error.response?.data?.message || "Failed to load dashboard data.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
