@@ -14,6 +14,8 @@ export const API_PATHS = {
         MFA_ENABLE: "/api/auth/mfa/enable",
         MFA_DISABLE: "/api/auth/mfa/disable",
         MFA_VERIFY: "/api/auth/mfa/verify",
+        VALIDATE_INVITE: "/api/auth/validate-invite",
+        ACCEPT_INVITE: "/api/auth/accept-invite",
     },
 
     IMAGE: {
@@ -25,6 +27,8 @@ export const API_PATHS = {
     USERS: {
         GET_ALL_USERS: "/api/users", // Get all users API endpoint (Admin only)
         GET_USER_BY_ID: (userId) => `/api/users/${userId}`, // Get user by ID API endpoint
+        GET_USER_ANALYTICS: (userId) => `/api/users/${userId}/analytics`, // Get user KPIs & analytics
+        INVITE_USER: "/api/users/invite", // Invite/create user via encrypted email code
         CREATE_USER: "/api/users", // Create user API endpoint (Admin only)
         UPDATE_USER: (userId) => `/api/users/${userId}`, // Update user API endpoint
         UPDATE_USER_ROLE: (userId) => `/api/users/${userId}/role`,
@@ -59,6 +63,7 @@ export const API_PATHS = {
 
     NOTIFICATIONS: {
         GET_ALL: "/api/notifications",
+        STREAM: "/api/notifications/stream",
         MARK_READ: (id) => `/api/notifications/${id}/read`,
         MARK_ALL_READ: "/api/notifications/read-all",
         DELETE: (id) => `/api/notifications/${id}`,

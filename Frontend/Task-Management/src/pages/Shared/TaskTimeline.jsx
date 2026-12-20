@@ -23,6 +23,7 @@ import DeleteAlert from "../../components/DeleteAlert";
 import LoadingSpinner from "../../components/LoadingSpinner";
 import TaskStatusTabs from "../../components/TaskStatusTabs";
 import DatePickerInput, { CustomCalendar } from "../../components/Inputs/CustomCalendar";
+import SelectDropdown from "../../components/Inputs/SelectDropdown";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPaths";
 import { UserContext } from "../../context/userContext";
@@ -460,20 +461,17 @@ const TaskTimeline = () => {
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 lg:justify-end min-w-0">
             {isManager && members.length > 0 && (
-              <div className="relative shrink-0">
-                <select
-                  value={selectedMemberFilter}
-                  onChange={(e) => setSelectedMemberFilter(e.target.value)}
-                  className="appearance-none rounded-full border pl-4 pr-9 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
-                  style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
-                >
-                  <option value="" className="bg-white dark:bg-slate-900">All Members ({members.length})</option>
-                  {members.map((m) => (
-                    <option key={m._id} value={m._id} className="bg-white dark:bg-slate-900">{m.name}</option>
-                  ))}
-                </select>
-                <LuChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
-              </div>
+              <SelectDropdown
+                variant="pill"
+                ariaLabel="Filter by member"
+                value={selectedMemberFilter}
+                onChange={setSelectedMemberFilter}
+                options={[
+                  { value: "", label: `All Members (${members.length})` },
+                  ...members.map((m) => ({ value: m._id, label: m.name })),
+                ]}
+                buttonClassName="shrink-0"
+              />
             )}
 
             <TaskStatusTabs
@@ -801,16 +799,17 @@ const TaskTimeline = () => {
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Member
               </label>
-              <select
+              <SelectDropdown
+                variant="form"
+                ariaLabel="Select member"
                 value={formData.memberId}
-                onChange={(e) => setFormData((prev) => ({ ...prev, memberId: e.target.value }))}
-                className="form-input !mt-0"
-                required
-              >
-                {members.map((m) => (
-                  <option key={m._id} value={m._id}>{m.name} ({m.role})</option>
-                ))}
-              </select>
+                onChange={(val) => setFormData((prev) => ({ ...prev, memberId: val }))}
+                options={members.map((m) => ({
+                  value: m._id,
+                  label: `${m.name} (${m.role})`,
+                }))}
+                placeholder="Select a member..."
+              />
             </div>
           )}
 
@@ -818,19 +817,17 @@ const TaskTimeline = () => {
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
               Parent Task
             </label>
-            <select
+            <SelectDropdown
+              variant="form"
+              ariaLabel="Select parent task"
               value={formData.taskId}
-              onChange={(e) => setFormData((prev) => ({ ...prev, taskId: e.target.value }))}
-              className="form-input !mt-0"
-              required
-            >
-              <option value="">Select a task...</option>
-              {availableTasksForForm.map((t) => (
-                <option key={t._id} value={t._id}>
-                  {t.title} (Due {moment(t.dueDate).format("DD MMM")})
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setFormData((prev) => ({ ...prev, taskId: val }))}
+              options={availableTasksForForm.map((t) => ({
+                value: t._id,
+                label: `${t.title} (Due ${moment(t.dueDate).format("DD MMM")})`,
+              }))}
+              placeholder="Select a task..."
+            />
           </div>
 
           <div>
@@ -901,15 +898,13 @@ const TaskTimeline = () => {
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
                 Status
               </label>
-              <select
+              <SelectDropdown
+                variant="form"
+                ariaLabel="Select bifurcation status"
                 value={formData.status}
-                onChange={(e) => setFormData((prev) => ({ ...prev, status: e.target.value }))}
-                className="form-input !mt-0"
-              >
-                {BIFURCATION_STATUSES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
+                onChange={(val) => setFormData((prev) => ({ ...prev, status: val }))}
+                options={BIFURCATION_STATUSES}
+              />
             </div>
           </div>
 

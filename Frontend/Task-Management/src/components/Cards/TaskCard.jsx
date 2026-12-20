@@ -10,6 +10,7 @@ import { UserContext } from '../../context/userContext';
 import toast from 'react-hot-toast';
 import { STATUS_DATA } from '../../utils/data.js';
 import { getPriorityBadgeClass, getStatusBadgeClass } from '../../utils/taskHelpers.js';
+import SelectDropdown from '../Inputs/SelectDropdown';
 
 const TaskCard = ({
     _id,
@@ -20,6 +21,7 @@ const TaskCard = ({
     progress: initialProgress,
     blockerReason,
     estimatedHours,
+    startDate,
     createdAt,
     dueDate,
     assignedTo,
@@ -51,9 +53,7 @@ const TaskCard = ({
         hoursUntilDue <= 48 &&
         (progress || 0) < 60;
 
-    const handleStatusChange = async (e) => {
-        e.stopPropagation();
-        const newStatus = e.target.value;
+    const handleStatusChange = async (newStatus) => {
         if (newStatus === status || !_id) return;
 
         // Flagging a task as Blocked requires a blocker reason — send admin straight to the blocker modal
@@ -105,18 +105,16 @@ const TaskCard = ({
             <div>
                 <div className="flex items-center gap-2 px-4 flex-wrap">
                     {isAdmin && _id ? (
-                        <select
-                            className={`text-[11px] font-semibold ${getStatusBadgeClass(status)} px-3 py-1 rounded-full outline-none cursor-pointer appearance-none dark:bg-slate-900`}
+                        <SelectDropdown
+                            variant="badge"
+                            stopPropagation
+                            disabled={updatingStatus}
+                            ariaLabel="Change status"
                             value={status}
                             onChange={handleStatusChange}
-                            onClick={(e) => e.stopPropagation()}
-                            disabled={updatingStatus}
-                            title="Change status"
-                        >
-                            {STATUS_DATA.map((s) => (
-                                <option key={s.value} value={s.value}>{s.label}</option>
-                            ))}
-                        </select>
+                            options={STATUS_DATA}
+                            buttonClassName={getStatusBadgeClass(status)}
+                        />
                     ) : (
                         <div className={`text-[11px] font-semibold ${getStatusBadgeClass(status)} px-3.5 py-1 rounded-full`}>
                             {status}
@@ -168,7 +166,7 @@ const TaskCard = ({
                     <div>
                         <label className="text-xs text-slate-500 dark:text-slate-400">Start Date</label>
                         <p className="text-[13px] font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-                            {moment(createdAt).format("DD MMM YYYY")}
+                            {moment(startDate || createdAt).format("DD MMM YYYY")}
                         </p>
                     </div>
                     <div className="text-right">

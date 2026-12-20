@@ -159,6 +159,8 @@ The frontend will run on `http://localhost:5173`
 - `POST /api/auth/mfa/setup` - Initialize TOTP MFA setup (returns QR code and setup key)
 - `POST /api/auth/mfa/enable` - Confirm 6-digit TOTP code to enable MFA and generate 8 backup codes
 - `POST /api/auth/mfa/disable` - Disable MFA after verifying password and TOTP/backup code
+- `POST /api/auth/validate-invite` - Decrypt and validate an encrypted member invitation code via CSRF-protected POST body
+- `POST /api/auth/accept-invite` - Validate invitation code, set password, activate account, and sign in
 - `GET /api/auth/profile` - Get user profile
 - `PATCH /api/auth/profile` - Update user profile
 - `POST /api/auth/upload-image` - Upload profile picture
@@ -183,12 +185,15 @@ The frontend will run on `http://localhost:5173`
 
 ### Notifications
 - `GET /api/notifications` - Fetch user's in-app notifications and unread count
+- `GET /api/notifications/stream` - Server-Sent Events (SSE) stream for real-time one-way notification push
 - `PATCH /api/notifications/read-all` - Mark all notifications as read
 - `PATCH /api/notifications/:id/read` - Mark a notification as read
 - `DELETE /api/notifications/:id` - Delete a notification
 
 ### Users
-- `GET /api/users` - Get all users
+- `GET /api/users` - Get all users (with workload counts)
+- `POST /api/users/invite` - Invite/create a member (or admin for Super Admin) and email an AES-256-GCM encrypted invitation code
+- `GET /api/users/:id/analytics` - Get member KPIs, status/priority breakdown, risk tasks, and timeline slices (Admin/Super Admin only)
 - `GET /api/users/:id` - Get user by ID
 
 ### Reports
@@ -252,6 +257,7 @@ CLIENT_URL=http://localhost:5173
 - JWT-based authentication (`httpOnly` cookies + CSRF protection)
 - 4-attempt temporary account lockout on login (`failedLoginAttempts` and `lockUntil` on `User` model; returns `401` with remaining attempts on failures 1–3, `423 Locked` for 15 minutes on the 4th failed attempt, and resets on successful login)
 - TOTP Two-Factor Authentication (RFC 6238 via `otplib` + `qrcode`) with AES-256-GCM encrypted secrets (`MFA_ENCRYPTION_KEY`), 8 single-use SHA-256 hashed backup codes (atomically consumed), TOTP time-step replay protection (`mfaLastUsedStep`), short-lived `mfa_verify` challenge JWTs, and 4-attempt MFA lockout
+- Encrypted Member Invitations (`inviteSecurity.js`) using AES-256-GCM encrypted payloads, 24-hour expiry, SHA-256 `timingSafeEqual` single-use verification, pending-account login blocking, and Super Admin-only admin-invite RBAC
 - Cloudflare Turnstile bot protection on Sign In and Sign Up (`verifyTurnstileToken` middleware + theme-aware `TurnstileWidget`)
 - Password hashing with bcryptjs
 - Protected routes with middleware

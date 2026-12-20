@@ -29,6 +29,8 @@ const getSupabaseConfig = () => {
 
 let cachedClient = null;
 let cachedClientKey = null;
+const signedUrlCache = new Map();
+const SIGNED_URL_CACHE_BUFFER_MS = 10 * 60 * 1000; // Refresh 10m before expiry
 
 const getSupabaseClient = () => {
     const { url, serviceRoleKey } = getSupabaseConfig();
@@ -90,6 +92,8 @@ const uploadImageToSupabase = async (file) => {
         .from(bucketName)
         .getPublicUrl(key);
 
+    signedUrlCache.delete(`${bucketName}:${key}`);
+
     return {
         key,
         publicUrl: publicData?.publicUrl,
@@ -110,26 +114,51 @@ const getPreSignedUrl = async (key, expiresIn = 3600) => {
     }
 
     const { bucketName } = getSupabaseConfig();
-    const supabase = getSupabaseClient();
+    const cacheKey = `${bucketName}:${normalizedKey}`;
+    const cached = signedUrlCache.get(cacheKey);
 
-    const { data, error } = await supabase.storage
-        .from(bucketName)
-        .createSignedUrl(normalizedKey, expiresIn);
-
-    if (error || !data?.signedUrl) {
-        // Fall back to getPublicUrl if signed URL creation failed (e.g. public bucket or permission)
-        const { data: publicData } = supabase.storage
-            .from(bucketName)
-            .getPublicUrl(normalizedKey);
-
-        if (publicData?.publicUrl) {
-            return publicData.publicUrl;
-        }
-
-        throw ApiError.internal(`Supabase fetch failed: ${error?.message || "Could not generate image URL"}`);
+    if (cached?.url && cached.expiresAt > Date.now()) {
+        return cached.url;
     }
 
-    return data.signedUrl;
+    if (cached?.promise) {
+        return cached.promise;
+    }
+
+    const supabase = getSupabaseClient();
+    const ttlMs = Math.max(60 * 1000, expiresIn * 1000 - SIGNED_URL_CACHE_BUFFER_MS);
+
+    const requestPromise = (async () => {
+        const { data, error } = await supabase.storage
+            .from(bucketName)
+            .createSignedUrl(normalizedKey, expiresIn);
+
+        let resolvedUrl = data?.signedUrl;
+
+        if (error || !resolvedUrl) {
+            const { data: publicData } = supabase.storage
+                .from(bucketName)
+                .getPublicUrl(normalizedKey);
+            resolvedUrl = publicData?.publicUrl;
+        }
+
+        if (!resolvedUrl) {
+            throw ApiError.internal(`Supabase fetch failed: ${error?.message || "Could not generate image URL"}`);
+        }
+
+        signedUrlCache.set(cacheKey, {
+            url: resolvedUrl,
+            expiresAt: Date.now() + ttlMs,
+        });
+
+        return resolvedUrl;
+    })().catch((err) => {
+        signedUrlCache.delete(cacheKey);
+        throw err;
+    });
+
+    signedUrlCache.set(cacheKey, { promise: requestPromise });
+    return requestPromise;
 };
 
 /**
@@ -153,6 +182,8 @@ const deleteImageFromSupabase = async (key) => {
     if (error) {
         throw ApiError.internal(`Supabase delete failed: ${error.message}`);
     }
+
+    signedUrlCache.delete(`${bucketName}:${normalizedKey}`);
 
     return { deleted: true, key: normalizedKey };
 };

@@ -4,16 +4,50 @@ import axiosInstance from "./axiosInstance";
 import { extractS3Key } from "./helper";
 import resolveImageUrl from "./resolveImageUrl";
 
-const IMAGE_URL_TTL_MS = 14 * 60 * 1000;
+const IMAGE_URL_TTL_MS = 45 * 60 * 1000;
+const SESSION_STORAGE_PREFIX = "trackora:img:";
 const signedUrlCache = new Map();
 
-const getCachedSignedUrl = async (key) => {
-    const cachedImage = signedUrlCache.get(key);
+const readSessionCachedUrl = (key) => {
+    try {
+        const raw = window.sessionStorage.getItem(`${SESSION_STORAGE_PREFIX}${key}`);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed?.url && parsed.expiresAt > Date.now()) {
+            signedUrlCache.set(key, parsed);
+            return parsed.url;
+        }
+        window.sessionStorage.removeItem(`${SESSION_STORAGE_PREFIX}${key}`);
+    } catch {
+        // Ignore sessionStorage errors (private browsing / quota)
+    }
+    return null;
+};
 
-    if (cachedImage?.url && cachedImage.expiresAt > Date.now()) {
-        return cachedImage.url;
+const writeSessionCachedUrl = (key, entry) => {
+    try {
+        window.sessionStorage.setItem(`${SESSION_STORAGE_PREFIX}${key}`, JSON.stringify(entry));
+    } catch {
+        // Ignore sessionStorage errors
+    }
+};
+
+const getSyncCachedUrl = (key) => {
+    if (!key) return "";
+    const inMemory = signedUrlCache.get(key);
+    if (inMemory?.url && inMemory.expiresAt > Date.now()) {
+        return inMemory.url;
+    }
+    return readSessionCachedUrl(key) || "";
+};
+
+const getCachedSignedUrl = async (key) => {
+    const syncUrl = getSyncCachedUrl(key);
+    if (syncUrl) {
+        return syncUrl;
     }
 
+    const cachedImage = signedUrlCache.get(key);
     if (cachedImage?.request) {
         return cachedImage.request;
     }
@@ -27,7 +61,9 @@ const getCachedSignedUrl = async (key) => {
                 throw new Error("Image URL was not returned");
             }
 
-            signedUrlCache.set(key, { url, expiresAt: Date.now() + IMAGE_URL_TTL_MS });
+            const entry = { url, expiresAt: Date.now() + IMAGE_URL_TTL_MS };
+            signedUrlCache.set(key, entry);
+            writeSessionCachedUrl(key, entry);
             return url;
         })
         .catch((error) => {
@@ -41,35 +77,36 @@ const getCachedSignedUrl = async (key) => {
 
 const usePresignedImageUrl = (source) => {
     const key = extractS3Key(source);
-    const [url, setUrl] = useState(() => (key ? "" : resolveImageUrl(source)));
+    const directUrl = key ? "" : resolveImageUrl(source);
+    const [signedState, setSignedState] = useState(() => ({
+        key,
+        url: key ? getSyncCachedUrl(key) : "",
+    }));
 
     useEffect(() => {
-        let isCurrent = true;
-
         if (!key) {
-            setUrl(resolveImageUrl(source));
-            return () => {
-                isCurrent = false;
-            };
+            return undefined;
         }
 
-        setUrl("");
+        let isCurrent = true;
+        const cachedSync = getSyncCachedUrl(key);
 
         const loadImageUrl = async () => {
             try {
                 const signedUrl = await getCachedSignedUrl(key);
-
                 if (isCurrent) {
-                    setUrl(signedUrl);
+                    setSignedState({ key, url: signedUrl });
                 }
             } catch {
-                if (isCurrent) {
-                    setUrl("");
+                if (isCurrent && !cachedSync) {
+                    setSignedState({ key, url: "" });
                 }
             }
         };
 
-        loadImageUrl();
+        if (!cachedSync) {
+            loadImageUrl();
+        }
 
         const refreshTimer = window.setTimeout(loadImageUrl, IMAGE_URL_TTL_MS + 1000);
 
@@ -77,9 +114,13 @@ const usePresignedImageUrl = (source) => {
             isCurrent = false;
             window.clearTimeout(refreshTimer);
         };
-    }, [key, source]);
+    }, [key]);
 
-    return url;
+    if (!key) {
+        return directUrl;
+    }
+
+    return signedState.key === key ? signedState.url : getSyncCachedUrl(key);
 };
 
 export default usePresignedImageUrl;

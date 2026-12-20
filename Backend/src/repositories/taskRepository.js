@@ -146,7 +146,7 @@ const computeRiskSnapshot = (openTasks = [], now = new Date()) => {
             staleCount,
             totalAtRiskCount: flaggedTasks.length,
         },
-        attentionTasks: flaggedTasks.slice(0, 6).map(({ severityScore, ...item }) => item),
+        attentionTasks: flaggedTasks.slice(0, 6).map(({ severityScore: _severityScore, ...item }) => item),
     };
 };
 
@@ -341,7 +341,7 @@ const getUserDashboardData = async (userId) => {
             : userId;
         return await buildDashboardSnapshot({ assignedTo: normalizedUserId });
     } catch (error) {
-        throw new Error('Error fetching user dashboard data: ' + error.message);
+        throw new Error('Error fetching user dashboard data: ' + error.message, { cause: error });
     }
 };
 

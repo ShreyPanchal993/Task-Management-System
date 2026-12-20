@@ -65,6 +65,10 @@ const taskSchema = new mongoose.Schema(
             enum: ["Pending", "In Progress", "Blocked", "Completed"],
             default: "Pending"
         },
+        startDate: {
+            type: Date,
+            default: null
+        },
         dueDate: {
             type: Date,
             required: true

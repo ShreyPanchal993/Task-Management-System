@@ -22,6 +22,7 @@ const EMPTY_FORM = () => ({
   title: "",
   description: "",
   priority: PRIORITY_DATA[0].value,
+  startDate: moment().format(DATE_FORMAT),
   dueDate: moment().format(DATE_FORMAT),
   estimatedHours: "",
   assignedTo: [],
@@ -122,6 +123,7 @@ const CreateTask = () => {
       await axiosInstance.post(API_PATHS.TASKS.CREATE_TASK, {
         ...taskData,
         estimatedHours: parseEstimatedHours(taskData.estimatedHours),
+        startDate: parseDueDateToIsoString(taskData.startDate),
         dueDate: parseDueDateToIsoString(taskData.dueDate),
         todoChecklist: todoList,
       });
@@ -148,6 +150,7 @@ const CreateTask = () => {
       await axiosInstance.put(API_PATHS.TASKS.UPDATE_TASK(taskId), {
         ...taskData,
         estimatedHours: parseEstimatedHours(taskData.estimatedHours),
+        startDate: parseDueDateToIsoString(taskData.startDate),
         dueDate: parseDueDateToIsoString(taskData.dueDate),
         todoChecklist: todoList,
       });
@@ -166,9 +169,16 @@ const CreateTask = () => {
 
     if (!taskData.title.trim()) { setError("Title is required"); return; }
     if (!taskData.description.trim()) { setError("Description is required"); return; }
+    if (!taskData.startDate) { setError("Start date is required"); return; }
+    if (!moment(taskData.startDate, DATE_FORMAT, true).isValid()) {
+      setError("Start date must be in DD/MM/YYYY format"); return;
+    }
     if (!taskData.dueDate) { setError("Due date is required"); return; }
     if (!moment(taskData.dueDate, DATE_FORMAT, true).isValid()) {
       setError("Due date must be in DD/MM/YYYY format"); return;
+    }
+    if (moment(taskData.dueDate, DATE_FORMAT, true).isBefore(moment(taskData.startDate, DATE_FORMAT, true), "day")) {
+      setError("Due date must be on or after start date"); return;
     }
     if (taskData.estimatedHours !== "") {
       const hours = Number(taskData.estimatedHours);
@@ -184,32 +194,6 @@ const CreateTask = () => {
     createTask();
   };
 
-  const getTaskDetailsByID = async () => {
-    try {
-      const response = await axiosInstance.get(API_PATHS.TASKS.GET_TASK_BY_ID(taskId));
-      if (response.data?.data) {
-        const taskInfo = response.data.data;
-        setCurrentTask(taskInfo);
-        setTaskData({
-          title: taskInfo.title,
-          description: taskInfo.description,
-          priority: taskInfo.priority,
-          dueDate: taskInfo.dueDate
-            ? moment(taskInfo.dueDate).format(DATE_FORMAT)
-            : moment().format(DATE_FORMAT),
-          estimatedHours:
-            typeof taskInfo.estimatedHours === "number" ? String(taskInfo.estimatedHours) : "",
-          assignedTo: taskInfo?.assignedTo?.map((item) => item._id) || [],
-          todoChecklist: taskInfo?.todoChecklist?.map((item) => item.text) || [],
-          attachments: taskInfo?.attachments || [],
-        });
-        setIsDirty(false);
-      }
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to load task details.");
-    }
-  };
-
   const deleteTask = async () => {
     try {
       await axiosInstance.delete(API_PATHS.TASKS.DELETE_TASK(taskId));
@@ -223,9 +207,42 @@ const CreateTask = () => {
   };
 
   useEffect(() => {
-    if (taskId) {
-      getTaskDetailsByID();
-    }
+    if (!taskId) return undefined;
+
+    let active = true;
+    axiosInstance
+      .get(API_PATHS.TASKS.GET_TASK_BY_ID(taskId))
+      .then((response) => {
+        if (!active || !response.data?.data) return;
+        const taskInfo = response.data.data;
+        setCurrentTask(taskInfo);
+        setTaskData({
+          title: taskInfo.title,
+          description: taskInfo.description,
+          priority: taskInfo.priority,
+          startDate: (taskInfo.startDate || taskInfo.createdAt)
+            ? moment(taskInfo.startDate || taskInfo.createdAt).format(DATE_FORMAT)
+            : moment().format(DATE_FORMAT),
+          dueDate: taskInfo.dueDate
+            ? moment(taskInfo.dueDate).format(DATE_FORMAT)
+            : moment().format(DATE_FORMAT),
+          estimatedHours:
+            typeof taskInfo.estimatedHours === "number" ? String(taskInfo.estimatedHours) : "",
+          assignedTo: taskInfo?.assignedTo?.map((item) => item._id) || [],
+          todoChecklist: taskInfo?.todoChecklist?.map((item) => item.text) || [],
+          attachments: taskInfo?.attachments || [],
+        });
+        setIsDirty(false);
+      })
+      .catch((err) => {
+        if (active) {
+          toast.error(err.response?.data?.message || "Failed to load task details.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, [taskId]);
 
   const overloadedAssignees = usersMeta.filter(
@@ -291,7 +308,7 @@ const CreateTask = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-5">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Priority</label>
                 <SelectDropDown
@@ -303,12 +320,42 @@ const CreateTask = () => {
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Start Date</label>
+                <div className="mt-2">
+                  <DatePickerInput
+                    editable
+                    placeholder="DD/MM/YYYY"
+                    displayValue={taskData.startDate}
+                    value={
+                      moment(taskData.startDate, DATE_FORMAT, true).isValid()
+                        ? moment(taskData.startDate, DATE_FORMAT, true).format("YYYY-MM-DD")
+                        : ""
+                    }
+                    onTextChange={(val) =>
+                      handleValueChange("startDate", formatDueDateForInput(val))
+                    }
+                    onChange={(iso) =>
+                      handleValueChange(
+                        "startDate",
+                        iso ? moment(iso, "YYYY-MM-DD").format(DATE_FORMAT) : ""
+                      )
+                    }
+                  />
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Due Date</label>
                 <div className="mt-2">
                   <DatePickerInput
                     editable
                     placeholder="DD/MM/YYYY"
                     displayValue={taskData.dueDate}
+                    minDate={
+                      moment(taskData.startDate, DATE_FORMAT, true).isValid()
+                        ? moment(taskData.startDate, DATE_FORMAT, true).format("YYYY-MM-DD")
+                        : ""
+                    }
                     value={
                       moment(taskData.dueDate, DATE_FORMAT, true).isValid()
                         ? moment(taskData.dueDate, DATE_FORMAT, true).format("YYYY-MM-DD")
@@ -326,7 +373,9 @@ const CreateTask = () => {
                   />
                 </div>
               </div>
+            </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
                   Est. Hours <span className="text-xs font-normal text-slate-400">(optional)</span>

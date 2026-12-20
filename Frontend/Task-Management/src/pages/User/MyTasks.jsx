@@ -18,23 +18,6 @@ const MyTasks = () => {
 
   const navigate = useNavigate();
 
-  const getAllTasks = async () => {
-    try {
-      setLoading(true);
-      const params = filterStatus === "All" ? {} : { status: filterStatus };
-
-      const response = await axiosInstance.get(API_PATHS.TASKS.GET_ALL_TASKS, { params });
-
-      const data = response.data?.data || {};
-      setAllTasks(data.tasks || []);
-      setTabs(buildStatusTabs(data.statusSummary || {}));
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to load tasks.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleClick = (taskId) => {
     navigate(`/user/task-details/${taskId}`);
   };
@@ -42,7 +25,27 @@ const MyTasks = () => {
   const totalTaskCount = tabs[0]?.count || 0;
 
   useEffect(() => {
-    getAllTasks();
+    let active = true;
+    const params = filterStatus === "All" ? {} : { status: filterStatus };
+    axiosInstance
+      .get(API_PATHS.TASKS.GET_ALL_TASKS, { params })
+      .then((response) => {
+        if (!active) return;
+        const data = response.data?.data || {};
+        setAllTasks(data.tasks || []);
+        setTabs(buildStatusTabs(data.statusSummary || {}));
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error.response?.data?.message || "Failed to load tasks.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [filterStatus]);
 
   return (
@@ -104,6 +107,7 @@ const MyTasks = () => {
                   progress={item.progress}
                   blockerReason={item.blockerReason}
                   estimatedHours={item.estimatedHours}
+                  startDate={item.startDate}
                   createdAt={item.createdAt}
                   dueDate={item.dueDate}
                   assignedTo={item.assignedTo?.map((u) => u.profilePicture)}

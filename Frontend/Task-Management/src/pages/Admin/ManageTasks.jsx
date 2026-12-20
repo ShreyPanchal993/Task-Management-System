@@ -20,24 +20,23 @@ const ManageTasks = () => {
   const [allTasks, setAllTasks] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
   const [tabs, setTabs] = useState([]);
-  const [filterStatus, setFilterStatus] = useState(statusParam);
+  const filterStatus = statusParam;
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [isMemberDropdownOpen, setIsMemberDropdownOpen] = useState(false);
   const [memberSearchQuery, setMemberSearchQuery] = useState("");
   const memberDropdownRef = useRef(null);
 
-  // Close member dropdown when clicking outside & reset search
+  // Close member dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (memberDropdownRef.current && !memberDropdownRef.current.contains(event.target)) {
         setIsMemberDropdownOpen(false);
+        setMemberSearchQuery("");
       }
     };
     if (isMemberDropdownOpen) {
       document.addEventListener("mousedown", handleClickOutside);
-    } else {
-      setMemberSearchQuery("");
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
@@ -46,40 +45,7 @@ const ManageTasks = () => {
 
   const navigate = useNavigate();
 
-  const fetchUsers = async () => {
-    try {
-      const response = await axiosInstance.get(API_PATHS.USERS.GET_ALL_USERS);
-      setAllUsers(response.data?.data || []);
-    } catch {
-      // non-blocking
-    }
-  };
-
-  const getAllTasks = async () => {
-    try {
-      setLoading(true);
-      const params = {};
-      if (filterStatus && filterStatus !== "All") {
-        params.status = filterStatus;
-      }
-      if (userIdParam) {
-        params.assignedTo = userIdParam;
-      }
-
-      const response = await axiosInstance.get(API_PATHS.TASKS.GET_ALL_TASKS, { params });
-
-      const data = response.data?.data || {};
-      setAllTasks(data.tasks || []);
-      setTabs(buildStatusTabs(data.statusSummary || {}));
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to load tasks.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleTabChange = (newStatus) => {
-    setFilterStatus(newStatus);
     const newParams = new URLSearchParams(searchParams);
     if (newStatus === "All") {
       newParams.delete("status");
@@ -132,19 +98,49 @@ const ManageTasks = () => {
     }
   };
 
-  // Sync state if URL searchParams change
   useEffect(() => {
-    const currentStatus = searchParams.get("status") || "All";
-    setFilterStatus(currentStatus);
-  }, [searchParams]);
-
-  useEffect(() => {
-    fetchUsers();
+    let active = true;
+    axiosInstance
+      .get(API_PATHS.USERS.GET_ALL_USERS)
+      .then((response) => {
+        if (active) setAllUsers(response.data?.data || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    getAllTasks();
-    return () => { };
+    let active = true;
+    const params = {};
+    if (filterStatus && filterStatus !== "All") {
+      params.status = filterStatus;
+    }
+    if (userIdParam) {
+      params.assignedTo = userIdParam;
+    }
+
+    axiosInstance
+      .get(API_PATHS.TASKS.GET_ALL_TASKS, { params })
+      .then((response) => {
+        if (!active) return;
+        const data = response.data?.data || {};
+        setAllTasks(data.tasks || []);
+        setTabs(buildStatusTabs(data.statusSummary || {}));
+      })
+      .catch((error) => {
+        if (active) {
+          toast.error(error.response?.data?.message || "Failed to load tasks.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [filterStatus, userIdParam]);
 
   // Client-side search filter
@@ -466,6 +462,7 @@ const ManageTasks = () => {
                   progress={item.progress}
                   blockerReason={item.blockerReason}
                   estimatedHours={item.estimatedHours}
+                  startDate={item.startDate}
                   createdAt={item.createdAt}
                   dueDate={item.dueDate}
                   assignedTo={item.assignedTo?.map((u) => u.profilePicture)}
