@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import moment from "moment";
 import { LuCalendarDays, LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import SelectDropdown from "./SelectDropdown";
 
 const WEEKDAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 const MONTHS = moment.months();
@@ -88,34 +89,27 @@ export const CustomCalendar = ({
           <LuChevronLeft className="text-sm" />
         </button>
 
-        <div className="flex items-center gap-1">
-          <select
+        <div className="flex items-center gap-1.5">
+          <SelectDropdown
+            variant="compact"
+            ariaLabel="Select month"
             value={viewMonth.month()}
-            onChange={(e) => setViewMonth((prev) => prev.clone().month(Number(e.target.value)))}
-            className="rounded-xl border px-2 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none cursor-pointer"
-            style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
-            aria-label="Select month"
-          >
-            {MONTHS.map((m, idx) => (
-              <option key={m} value={idx} className="bg-white dark:bg-slate-900">
-                {m.slice(0, 3)}
-              </option>
-            ))}
-          </select>
+            onChange={(m) => setViewMonth((prev) => prev.clone().month(Number(m)))}
+            options={MONTHS.map((m, idx) => ({ value: idx, label: m.slice(0, 3) }))}
+            buttonClassName="px-2.5 py-1 font-semibold"
+            menuClassName="min-w-[96px]"
+          />
 
-          <select
+          <SelectDropdown
+            variant="compact"
+            align="right"
+            ariaLabel="Select year"
             value={viewMonth.year()}
-            onChange={(e) => setViewMonth((prev) => prev.clone().year(Number(e.target.value)))}
-            className="rounded-xl border px-2 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none cursor-pointer tabular-nums"
-            style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
-            aria-label="Select year"
-          >
-            {yearOptions.map((y) => (
-              <option key={y} value={y} className="bg-white dark:bg-slate-900">
-                {y}
-              </option>
-            ))}
-          </select>
+            onChange={(y) => setViewMonth((prev) => prev.clone().year(Number(y)))}
+            options={yearOptions.map((y) => ({ value: y, label: String(y) }))}
+            buttonClassName="px-2.5 py-1 font-semibold tabular-nums"
+            menuClassName="min-w-[84px]"
+          />
         </div>
 
         <button

@@ -185,7 +185,7 @@ const refreshToken = async (req, res) => {
         const csrfToken = setCsrfCookie(res);
         
         return ApiSuccess.ok(res, "Token refreshed successfully", { csrfToken });
-    }catch(error){
+    }catch{
         clearAuthCookies(res);
         clearCsrfCookie(res);
         const apiError = ApiError.forbidden("Invalid or expired refresh token");
@@ -251,6 +251,39 @@ const verifyMfaLogin = async (req, res) => {
     }
 };
 
+const validateInvite = async (req, res) => {
+    try {
+        const result = await authService.validateInviteCode(req.body.code);
+        return ApiSuccess.ok(res, "Invitation code is valid", result);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
+const acceptInvite = async (req, res) => {
+    try {
+        const { code, password, name } = req.body;
+        const deviceInfo = req.headers["user-agent"] || "unknown";
+
+        const response = await authService.acceptInvite({ code, password, name }, deviceInfo);
+
+        setAuthCookies(res, {
+            accessToken: response.accessToken,
+            refreshToken: response.refreshToken,
+        });
+        const csrfToken = setCsrfCookie(res);
+
+        return ApiSuccess.ok(res, "Invitation accepted successfully", {
+            user: response.user,
+            csrfToken,
+        });
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
 export {
     registerUser,
     loginUser,
@@ -258,6 +291,8 @@ export {
     enableMfa,
     disableMfa,
     verifyMfaLogin,
+    validateInvite,
+    acceptInvite,
     uploadImage,
     getImageUrl,
     deleteImage,

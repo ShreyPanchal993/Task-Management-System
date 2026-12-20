@@ -2,44 +2,44 @@ import React, { useRef, useState, useEffect } from 'react';
 import { LuUser, LuUpload, LuTrash } from "react-icons/lu";
 import Avatar from '../Avatar';
 
-const ProfilePhotoSelector = ({ image, setImage, existingImageUrl, onRemoveExisting }) => {
+const ProfilePhotoSelector = ({ setImage, existingImageUrl, onRemoveExisting }) => {
     const inputRef = useRef(null);
-    const [previewUrl, setPreviewUrl] = useState(existingImageUrl || null);
-
-    useEffect(() => {
-        setPreviewUrl(existingImageUrl || null);
-    }, [existingImageUrl]);
+    const [localPreview, setLocalPreview] = useState(null);
+    const [clearedExisting, setClearedExisting] = useState(false);
+    const previewUrl = localPreview || (clearedExisting ? null : existingImageUrl || null);
 
     useEffect(() => {
         return () => {
-            if (previewUrl?.startsWith?.("blob:")) {
-                URL.revokeObjectURL(previewUrl);
+            if (localPreview?.startsWith?.("blob:")) {
+                URL.revokeObjectURL(localPreview);
             }
         };
-    }, [previewUrl]);
+    }, [localPreview]);
 
     const handleImageChange = (event) => {
         const file = event.target.files[0];
         if (file) {
-            if (previewUrl?.startsWith?.("blob:")) {
-                URL.revokeObjectURL(previewUrl);
+            if (localPreview?.startsWith?.("blob:")) {
+                URL.revokeObjectURL(localPreview);
             }
 
             setImage(file);
+            setClearedExisting(false);
             onRemoveExisting?.(false);
             const preview = URL.createObjectURL(file);
-            setPreviewUrl(preview);
+            setLocalPreview(preview);
         }
     };
 
     const handleRemoveImage = () => {
-        if (previewUrl?.startsWith?.("blob:")) {
-            URL.revokeObjectURL(previewUrl);
+        if (localPreview?.startsWith?.("blob:")) {
+            URL.revokeObjectURL(localPreview);
         }
 
         setImage(null);
+        setClearedExisting(true);
         onRemoveExisting?.(true);
-        setPreviewUrl(null);
+        setLocalPreview(null);
 
         if (inputRef.current) {
             inputRef.current.value = "";

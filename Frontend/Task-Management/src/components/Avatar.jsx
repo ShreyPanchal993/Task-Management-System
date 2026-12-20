@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import usePresignedImageUrl from "../utils/usePresignedImageUrl";
 
 const getInitials = (name = "") => {
@@ -22,14 +22,11 @@ const Avatar = ({
     className = "",
     fallbackClassName = "",
 }) => {
-    const [hasImageError, setHasImageError] = useState(false);
+    const [failedSrc, setFailedSrc] = useState(null);
     const initials = useMemo(() => getInitials(name), [name]);
     const resolvedSrc = usePresignedImageUrl(src);
+    const hasImageError = Boolean(resolvedSrc) && failedSrc === resolvedSrc;
     const shouldShowImage = Boolean(resolvedSrc) && !hasImageError;
-
-    useEffect(() => {
-        setHasImageError(false);
-    }, [resolvedSrc]);
 
     if (shouldShowImage) {
         return (
@@ -37,7 +34,7 @@ const Avatar = ({
                 src={resolvedSrc}
                 alt={alt}
                 className={className}
-                onError={() => setHasImageError(true)}
+                onError={() => setFailedSrc(resolvedSrc)}
             />
         );
     }

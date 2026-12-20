@@ -1,11 +1,11 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 const TaskStatusTabs = ({ tabs, activeTab, setActiveTab }) => {
     const containerRef = useRef(null);
     const tabRefs = useRef({});
     const [highlightStyle, setHighlightStyle] = useState({ opacity: 0 });
 
-    const updateHighlightPosition = () => {
+    const updateHighlightPosition = useCallback(() => {
         const activeElement = tabRefs.current[activeTab];
         const containerElement = containerRef.current;
 
@@ -20,11 +20,11 @@ const TaskStatusTabs = ({ tabs, activeTab, setActiveTab }) => {
             height: activeElement.offsetHeight,
             transform: `translateX(${activeElement.offsetLeft}px)`,
         });
-    };
+    }, [activeTab]);
 
     useLayoutEffect(() => {
         updateHighlightPosition();
-    }, [activeTab, tabs]);
+    }, [updateHighlightPosition, tabs]);
 
     useEffect(() => {
         window.addEventListener("resize", updateHighlightPosition);
@@ -32,7 +32,7 @@ const TaskStatusTabs = ({ tabs, activeTab, setActiveTab }) => {
         return () => {
             window.removeEventListener("resize", updateHighlightPosition);
         };
-    }, [activeTab, tabs]);
+    }, [updateHighlightPosition]);
 
     const getInactiveBadgeClass = (label) => {
         switch (label) {
