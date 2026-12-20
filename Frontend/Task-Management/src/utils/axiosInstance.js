@@ -3,7 +3,7 @@ import { BASE_URL, API_PATHS } from "./apiPaths";
 import { clearCsrfToken, ensureCsrfToken, getCsrfToken, setCsrfToken } from "./csrf";
 
 const SAFE_METHODS = new Set(["get", "head", "options"]);
-const PUBLIC_PATHS = new Set(["/", "/login", "/signUp"]);
+const PUBLIC_PATHS = new Set(["/", "/login", "/signUp", "/accept-invite"]);
 
 const isPublicPath = (pathname = "") => PUBLIC_PATHS.has(pathname);
 

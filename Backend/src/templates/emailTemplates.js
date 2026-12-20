@@ -158,3 +158,34 @@ export const renderDueSoonReminderEmail = ({ recipient, task, taskUrl }) => {
         }),
     };
 };
+
+export const renderMemberInviteEmail = ({
+    inviteeName,
+    inviterName,
+    role,
+    acceptUrl,
+    expiresInHours = 24,
+}) => {
+    const safeInvitee = escapeHtml(inviteeName || "there");
+    const safeInviter = escapeHtml(inviterName || "An administrator");
+    const safeRole = escapeHtml(role === "admin" ? "Admin" : "Member");
+
+    return {
+        subject: "[Trackora] You're invited to join Trackora",
+        text: `Hi ${inviteeName || "there"},\n\n${inviterName || "An administrator"} invited you to join Trackora as a ${role === "admin" ? "Admin" : "Member"}.\n\nAccept your invitation: ${acceptUrl}\n\nThis invitation expires in ${expiresInHours} hours.`,
+        html: buildEmailLayout({
+            badge: "Workspace Invitation",
+            heading: "You're Invited to Trackora",
+            greeting: `Hi <strong>${safeInvitee}</strong>,`,
+            bodyHtml: `
+                <p style="margin:0 0 12px;"><strong>${safeInviter}</strong> has invited you to join Trackora as a <strong>${safeRole}</strong>.</p>
+                <p style="margin:0 0 14px;">Click the button below to activate your account and set your password.</p>
+                <div style="padding:12px 14px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:12px;color:#475569;">
+                  This invitation link is single-use and expires in <strong>${escapeHtml(expiresInHours)} hours</strong>.
+                </div>
+            `,
+            taskUrl: acceptUrl,
+            ctaLabel: "Accept Invitation",
+        }),
+    };
+};
