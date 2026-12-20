@@ -34,11 +34,17 @@ export const createTaskSchema = {
         title: Joi.string().trim().min(3).max(200).required(),
         description: Joi.string().trim().max(2000).allow("").optional(),
         priority: Joi.string().valid("Low", "Medium", "High").required(),
+        startDate: Joi.date().iso().allow(null).optional(),
         dueDate: Joi.date().iso().required(),
         estimatedHours: estimatedHoursSchema.optional(),
         assignedTo: Joi.array().items(objectIdSchema).min(1).required(),
         attachments: Joi.array().items(attachmentSchema).max(10).optional(),
         todoChecklist: Joi.array().items(todoItemSchema).min(1).required(),
+    }).custom((value, helpers) => {
+        if (value.startDate && value.dueDate && new Date(value.dueDate) < new Date(value.startDate)) {
+            return helpers.message("dueDate must be on or after startDate");
+        }
+        return value;
     }),
 };
 
@@ -47,6 +53,7 @@ export const updateTaskSchema = {
         title: Joi.string().trim().min(3).max(200).optional(),
         description: Joi.string().trim().max(2000).allow("").optional(),
         priority: Joi.string().valid("Low", "Medium", "High").optional(),
+        startDate: Joi.date().iso().allow(null).optional(),
         dueDate: Joi.date().iso().optional(),
         estimatedHours: estimatedHoursSchema.optional(),
         assignedTo: Joi.array().items(objectIdSchema).min(1).optional(),

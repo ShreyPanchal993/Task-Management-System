@@ -198,7 +198,13 @@ const updateTask = async (task, taskData, user) => {
         ? normalizedTaskData.description
         : task.description;
     task.priority = normalizedTaskData.priority || task.priority;
+    if (typeof normalizedTaskData.startDate !== "undefined") {
+        task.startDate = normalizedTaskData.startDate;
+    }
     task.dueDate = normalizedTaskData.dueDate || task.dueDate;
+    if (task.startDate && task.dueDate && new Date(task.dueDate) < new Date(task.startDate)) {
+        throw ApiError.badRequest("Due date must be on or after start date");
+    }
     if (dueDateChanged) {
         task.dueReminderSentAt = null;
     }

@@ -83,24 +83,21 @@ const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange }) => 
     };
 
     useEffect(() => {
-        if (isOpen) {
-            setTempSelectedUsers(selectedUsers);
-            setSearchTerm("");
-        }
-    }, [isOpen, selectedUsers]);
-
-    useEffect(() => {
         if (!isOpen) return;
 
         const handleClickOutside = (e) => {
             if (containerRef.current && !containerRef.current.contains(e.target)) {
-                handleClose();
+                setIsOpen(false);
+                setSearchTerm("");
+                setTempSelectedUsers(selectedUsers);
             }
         };
 
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
-                handleClose();
+                setIsOpen(false);
+                setSearchTerm("");
+                setTempSelectedUsers(selectedUsers);
             }
         };
 

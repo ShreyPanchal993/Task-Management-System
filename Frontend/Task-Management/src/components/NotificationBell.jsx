@@ -13,9 +13,7 @@ import {
   LuX,
 } from "react-icons/lu";
 import axiosInstance from "../utils/axiosInstance";
-import { API_PATHS } from "../utils/apiPaths";
-
-const POLL_INTERVAL_MS = 60 * 1000;
+import { API_PATHS, BASE_URL } from "../utils/apiPaths";
 
 const getNotificationMeta = (type) => {
   switch (type) {
@@ -82,7 +80,34 @@ const NotificationBell = () => {
         // Non-blocking initial load
       });
 
-    const timer = window.setInterval(() => {
+    const eventSource = new EventSource(`${BASE_URL}${API_PATHS.NOTIFICATIONS.STREAM}`, {
+      withCredentials: true,
+    });
+
+    const handleNewNotification = (event) => {
+      if (!isMounted) return;
+      try {
+        const parsed = JSON.parse(event.data || "{}");
+        const incoming = parsed.notification;
+        if (!incoming?._id) return;
+
+        setNotifications((prev) => {
+          if (prev.some((item) => item._id === incoming._id)) {
+            return prev;
+          }
+          return [incoming, ...prev].slice(0, 30);
+        });
+
+        if (!incoming.isRead) {
+          setUnreadCount((prev) => prev + 1);
+        }
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+
+    const handleSyncNotifications = () => {
+      if (!isMounted) return;
       axiosInstance
         .get(API_PATHS.NOTIFICATIONS.GET_ALL, { params: { limit: 30 } })
         .then((response) => {
@@ -92,11 +117,16 @@ const NotificationBell = () => {
           setUnreadCount(data.unreadCount || 0);
         })
         .catch(() => {});
-    }, POLL_INTERVAL_MS);
+    };
+
+    eventSource.addEventListener("notifications:new", handleNewNotification);
+    eventSource.addEventListener("notifications:sync", handleSyncNotifications);
 
     return () => {
       isMounted = false;
-      window.clearInterval(timer);
+      eventSource.removeEventListener("notifications:new", handleNewNotification);
+      eventSource.removeEventListener("notifications:sync", handleSyncNotifications);
+      eventSource.close();
     };
   }, []);
 
