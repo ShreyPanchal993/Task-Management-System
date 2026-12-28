@@ -21,6 +21,7 @@ export const API_PATHS = {
     IMAGE: {
         UPLOAD_IMAGE: "/api/auth/upload-image", // Upload image API endpoint
         GET_IMAGE: (key) => `/api/auth/image/${key}`, // Get signed URL for an image
+        GET_IMAGE_FILE: (key) => `/api/auth/image-file/${key}`, // Stream image bytes via backend without ?token= query
         DELETE_IMAGE: (key) => `/api/auth/image/${key}`, // Delete an image from storage
     },
 
@@ -67,5 +68,14 @@ export const API_PATHS = {
         MARK_READ: (id) => `/api/notifications/${id}/read`,
         MARK_ALL_READ: "/api/notifications/read-all",
         DELETE: (id) => `/api/notifications/${id}`,
+    },
+
+    PROJECTS: {
+        GET_ALL: "/api/projects",
+        CREATE: "/api/projects",
+        GET_BY_ID: (id) => `/api/projects/${id}`,
+        UPDATE: (id) => `/api/projects/${id}`,
+        UPDATE_MEMBERS: (id) => `/api/projects/${id}/members`,
+        DELETE: (id) => `/api/projects/${id}`,
     },
 };

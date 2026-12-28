@@ -102,6 +102,26 @@ const getImageUrl = async (req, res) => {
     }
 };
 
+const getImageFile = async (req, res) => {
+    try {
+        const key = getProfilePictureKey(req.params.filename);
+
+        if (!key) {
+            const apiError = ApiError.badRequest("Image filename is required");
+            return res.status(apiError.statusCode).json(apiError);
+        }
+
+        const { buffer, contentType } = await storageService.downloadImageFromSupabase(key);
+        res.setHeader("Content-Type", contentType);
+        res.setHeader("Cache-Control", "private, max-age=3600");
+        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        return res.status(200).send(buffer);
+    } catch (error) {
+        const apiError = resolveApiError(error);
+        return res.status(apiError.statusCode).json(apiError);
+    }
+};
+
 const deleteImage = async (req, res) => {
     try{
         const key = getProfilePictureKey(req.params.filename);
@@ -295,6 +315,7 @@ export {
     acceptInvite,
     uploadImage,
     getImageUrl,
+    getImageFile,
     deleteImage,
     getUserProfile,
     updateUserProfile,

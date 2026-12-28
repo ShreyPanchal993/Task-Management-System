@@ -15,6 +15,7 @@ const ManageTasks = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const userIdParam = searchParams.get("userId") || "";
   const userNameParam = searchParams.get("userName") || "";
+  const projectIdParam = searchParams.get("project") || "";
   const statusParam = searchParams.get("status") || "All";
 
   const [allTasks, setAllTasks] = useState([]);
@@ -120,6 +121,9 @@ const ManageTasks = () => {
     if (userIdParam) {
       params.assignedTo = userIdParam;
     }
+    if (projectIdParam) {
+      params.project = projectIdParam;
+    }
 
     axiosInstance
       .get(API_PATHS.TASKS.GET_ALL_TASKS, { params })
@@ -141,7 +145,7 @@ const ManageTasks = () => {
     return () => {
       active = false;
     };
-  }, [filterStatus, userIdParam]);
+  }, [filterStatus, userIdParam, projectIdParam]);
 
   // Client-side search filter
   const filteredTasks = allTasks.filter((task) => {
@@ -162,7 +166,7 @@ const ManageTasks = () => {
   const totalTaskCount = tabs[0]?.count || 0;
 
   return (
-    <DashboardLayout activeMenu="Manage Tasks">
+    <DashboardLayout activeMenu="Projects">
       <div className="my-5 animate-slide-down">
         {/* Header Row */}
         <div className="flex items-center justify-between gap-3 mb-4">
@@ -415,7 +419,11 @@ const ManageTasks = () => {
             ) : (
               <button
                 className="btn-primary w-auto px-6"
-                onClick={() => navigate("/admin/create-task")}
+                onClick={() =>
+                  navigate("/admin/create-task", {
+                    state: projectIdParam ? { projectId: projectIdParam } : undefined,
+                  })
+                }
               >
                 Create First Task
               </button>
@@ -462,10 +470,14 @@ const ManageTasks = () => {
                   progress={item.progress}
                   blockerReason={item.blockerReason}
                   estimatedHours={item.estimatedHours}
+                  project={item.project}
                   startDate={item.startDate}
                   createdAt={item.createdAt}
                   dueDate={item.dueDate}
-                  assignedTo={item.assignedTo?.map((u) => u.profilePicture)}
+                  assignedTo={item.assignedTo?.map((u) => ({
+                    src: u.profilePicture,
+                    name: u.name,
+                  }))}
                   attachmentCount={item.attachments?.length || 0}
                   completedTodoCount={item.completedTodoCount || 0}
                   todoChecklist={item.todoChecklist || []}

@@ -1,12 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useContext, useEffect, useRef, useState } from 'react'
 import DashboardLayout from '../../components/layouts/DashboardLayout'
+import { UserContext } from '../../context/userContext'
 import { PRIORITY_DATA } from '../../utils/data.js'
 import axiosInstance from '../../utils/axiosInstance.js'
 import { API_PATHS } from '../../utils/apiPaths.js'
 import toast from 'react-hot-toast'
 import { useNavigate, useLocation } from 'react-router-dom'
 import moment from 'moment'
-import { LuTriangleAlert, LuClock, LuEye, LuTrash2 } from 'react-icons/lu';
+import { LuArrowLeft, LuTriangleAlert, LuClock, LuEye, LuTrash2 } from 'react-icons/lu';
 import SelectDropDown from '../../components/Inputs/SelectDropdown'
 import SelectUsers from '../../components/Inputs/SelectUsers'
 import DatePickerInput from '../../components/Inputs/CustomCalendar'
@@ -18,10 +19,11 @@ import { useUserAuth } from '../../hooks/useUserAuth'
 
 const DATE_FORMAT = "DD/MM/YYYY";
 
-const EMPTY_FORM = () => ({
+const EMPTY_FORM = (defaultProjectId = "") => ({
   title: "",
   description: "",
   priority: PRIORITY_DATA[0].value,
+  project: defaultProjectId,
   startDate: moment().format(DATE_FORMAT),
   dueDate: moment().format(DATE_FORMAT),
   estimatedHours: "",
@@ -53,12 +55,16 @@ const parseEstimatedHours = (value) => {
 
 const CreateTask = () => {
   useUserAuth();
+  const { user: currentUser } = useContext(UserContext);
+  const isMember = currentUser?.role === "member";
+  const projectsBasePath = isMember ? "/user/projects" : "/admin/projects";
 
   const location = useLocation();
-  const { taskId } = location.state || {};
+  const { taskId, projectId: initialProjectId = "" } = location.state || {};
   const navigate = useNavigate();
 
-  const [taskData, setTaskData] = useState(EMPTY_FORM());
+  const [taskData, setTaskData] = useState(() => EMPTY_FORM(initialProjectId));
+  const [projects, setProjects] = useState([]);
   const [currentTask, setCurrentTask] = useState(null);
   const [usersMeta, setUsersMeta] = useState([]);
   const [error, setError] = useState("");
@@ -108,7 +114,7 @@ const CreateTask = () => {
   };
 
   const clearData = () => {
-    setTaskData(EMPTY_FORM());
+    setTaskData(EMPTY_FORM(initialProjectId));
     setIsDirty(false);
   };
 
@@ -130,7 +136,12 @@ const CreateTask = () => {
 
       setIsDirty(false);
       toast.success("Task created successfully!");
-      clearData();
+      const targetProjectId = taskData.project || initialProjectId;
+      if (targetProjectId) {
+        navigate(`${projectsBasePath}/${targetProjectId}`);
+      } else {
+        clearData();
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to create task.");
     } finally {
@@ -167,6 +178,7 @@ const CreateTask = () => {
   const handleSubmit = async () => {
     setError(null);
 
+    if (!taskData.project) { setError("Please select a project"); return; }
     if (!taskData.title.trim()) { setError("Title is required"); return; }
     if (!taskData.description.trim()) { setError("Description is required"); return; }
     if (!taskData.startDate) { setError("Start date is required"); return; }
@@ -200,7 +212,8 @@ const CreateTask = () => {
       setOpenDeleteAlert(false);
       setIsDirty(false);
       toast.success("Task deleted successfully");
-      navigate("/admin/tasks");
+      const targetProjectId = taskData.project || initialProjectId;
+      navigate(targetProjectId ? `${projectsBasePath}/${targetProjectId}` : projectsBasePath);
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to delete task.");
     }
@@ -220,6 +233,7 @@ const CreateTask = () => {
           title: taskInfo.title,
           description: taskInfo.description,
           priority: taskInfo.priority,
+          project: taskInfo.project?._id || taskInfo.project || "",
           startDate: (taskInfo.startDate || taskInfo.createdAt)
             ? moment(taskInfo.startDate || taskInfo.createdAt).format(DATE_FORMAT)
             : moment().format(DATE_FORMAT),
@@ -245,17 +259,57 @@ const CreateTask = () => {
     };
   }, [taskId]);
 
+  useEffect(() => {
+    let active = true;
+    axiosInstance
+      .get(API_PATHS.PROJECTS.GET_ALL)
+      .then((res) => {
+        if (active) {
+          setProjects(res.data?.data || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const selectedProject = projects.find((p) => p._id === taskData.project);
+  const projectAllowedUsers = selectedProject
+    ? isMember
+      ? selectedProject.members || []
+      : [
+          ...(selectedProject.members || []),
+          ...(selectedProject.admins || []).filter(
+            (a) => !(selectedProject.members || []).some((m) => m._id === a._id)
+          ),
+        ]
+    : null;
+
   const overloadedAssignees = usersMeta.filter(
     (u) => taskData.assignedTo.includes(u._id) && u.workloadLevel === "Heavy"
   );
 
-  const activeMenuLabel = taskId ? "Manage Tasks" : "Create Task";
-
   return (
-    <DashboardLayout activeMenu={activeMenuLabel}>
+    <DashboardLayout activeMenu={isMember ? "My Projects" : "Projects"}>
       <div className="mt-5 mb-10 animate-slide-down">
         <div className="flex justify-center">
           <div className="form-card w-full max-w-4xl">
+
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={() => {
+                  const backProjectId = taskData.project || initialProjectId;
+                  navigate(backProjectId ? `${projectsBasePath}/${backProjectId}` : projectsBasePath);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium text-slate-600 dark:text-slate-300 hover:border-primary/40 transition cursor-pointer"
+                style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+              >
+                <LuArrowLeft className="w-3.5 h-3.5" />
+                <span>{taskData.project || initialProjectId ? "Back to Project" : "Back to Projects"}</span>
+              </button>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -288,6 +342,30 @@ const CreateTask = () => {
             </div>
 
             <div className="mt-6">
+              <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                Project
+              </label>
+              <SelectDropDown
+                options={projects.map((p) => ({ value: p._id, label: p.name }))}
+                value={taskData.project}
+                onChange={(nextProjectId) => {
+                  const targetProj = projects.find((p) => p._id === nextProjectId);
+                  const allowedSet = new Set([
+                    ...(targetProj?.members || []).map((m) => m._id),
+                    ...(targetProj?.admins || []).map((a) => a._id),
+                  ]);
+                  setTaskData((prev) => ({
+                    ...prev,
+                    project: nextProjectId,
+                    assignedTo: prev.assignedTo.filter((id) => allowedSet.has(id)),
+                  }));
+                  setIsDirty(true);
+                }}
+                placeholder={projects.length === 0 ? "Create a project first..." : "Select Project"}
+              />
+            </div>
+
+            <div className="mt-4">
               <label className="text-sm font-medium text-slate-700 dark:text-slate-300">Task Title</label>
               <input
                 placeholder="Create App UI"
@@ -401,6 +479,7 @@ const CreateTask = () => {
                   selectedUsers={taskData.assignedTo}
                   setSelectedUsers={(value) => handleValueChange("assignedTo", value)}
                   onUsersMetaChange={setUsersMeta}
+                  allowedUsers={projectAllowedUsers}
                 />
               </div>
             </div>

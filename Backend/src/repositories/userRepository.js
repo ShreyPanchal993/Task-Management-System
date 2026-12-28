@@ -1,5 +1,6 @@
 import User from "../models/User.js";
 import Task from "../models/Task.js";
+import Project from "../models/Project.js";
 import TimelineBifurcation from "../models/TimelineBifurcation.js";
 import ApiError from "../utils/ApiError.js";
 
@@ -17,7 +18,7 @@ const getUsers = async () => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const [users, taskCounts] = await Promise.all([
+    const [users, taskCounts, activeProjects] = await Promise.all([
         User.find({ role: { $in: ["member", "admin"] } })
             .select("-password -inviteTokenHash -mfaSecretEncrypted -mfaPendingSecretEncrypted -mfaBackupCodes")
             .lean(),
@@ -72,11 +73,34 @@ const getUsers = async () => {
                 },
             },
         ]),
+        Project.find({ status: { $ne: "Archived" } })
+            .select("_id name status admins members")
+            .lean(),
     ]);
 
     const taskCountMap = new Map(
         taskCounts.map((item) => [item._id.toString(), item])
     );
+
+    const userProjectsMap = new Map();
+    activeProjects.forEach((project) => {
+        const addProjectRef = (userId, roleInProject) => {
+            const key = userId.toString();
+            const list = userProjectsMap.get(key) || [];
+            if (!list.some((p) => p._id.toString() === project._id.toString())) {
+                list.push({
+                    _id: project._id,
+                    name: project.name,
+                    status: project.status,
+                    roleInProject,
+                });
+                userProjectsMap.set(key, list);
+            }
+        };
+
+        (project.admins || []).forEach((id) => addProjectRef(id, "Admin"));
+        (project.members || []).forEach((id) => addProjectRef(id, "Member"));
+    });
 
     return users.map((user) => {
         const counts = taskCountMap.get(user._id.toString());
@@ -90,6 +114,7 @@ const getUsers = async () => {
 
         return {
             ...user,
+            projects: userProjectsMap.get(user._id.toString()) || [],
             pendingTasks,
             inProgressTasks,
             blockedTasks,
