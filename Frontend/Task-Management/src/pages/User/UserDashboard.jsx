@@ -13,6 +13,7 @@ import { LuArrowRight } from "react-icons/lu";
 import TaskListTable from "../../components/TaskListTable";
 import CustomPieChart from "../../components/Charts/CustomPieChart";
 import CustomBarChart from "../../components/Charts/CustomBarChart";
+import { ProjectTaskBreakdownChart, ProjectCompletionChart } from "../../components/Charts/ProjectCharts";
 import LoadingSpinner from "../../components/LoadingSpinner";
 import toast from "react-hot-toast";
 
@@ -148,6 +149,85 @@ const UserDashboard = () => {
             attentionTasks={dashboardData?.attentionTasks}
             emptySubtext="All your assigned tasks are moving smoothly without blockers or deadline risks."
           />
+
+          {dashboardData?.projectSummary && (
+            <div className="card my-4 md:my-6 animate-slide-up stagger-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="soft-label">Project Portfolio</p>
+                  <h5 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mt-1">
+                    My Project-Level KPIs
+                  </h5>
+                </div>
+                <button
+                  type="button"
+                  className="card-btn"
+                  onClick={() => navigate("/user/projects")}
+                >
+                  View My Projects <LuArrowRight className="text-base" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mt-4">
+                <InfoCard
+                  label="My Projects"
+                  value={addThousandSeparator(dashboardData.projectSummary.totalProjects || 0)}
+                  color="bg-primary"
+                />
+                <InfoCard
+                  label="Active Projects"
+                  value={addThousandSeparator(dashboardData.projectSummary.activeProjects || 0)}
+                  color="bg-sky-500"
+                />
+                <InfoCard
+                  label="Completed Projects"
+                  value={addThousandSeparator(dashboardData.projectSummary.completedProjects || 0)}
+                  color="bg-emerald-500"
+                />
+                <InfoCard
+                  label="Avg Completion"
+                  value={`${dashboardData.projectSummary.avgCompletionRate || 0}%`}
+                  color="bg-amber-500"
+                />
+              </div>
+
+              {dashboardData.projectSummary.projects?.length > 0 && (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+                  <div
+                    className="rounded-2xl border p-4"
+                    style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h6 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Project Task Breakdown
+                      </h6>
+                      <span className="text-[11px] text-slate-400">Click a bar to open project</span>
+                    </div>
+                    <ProjectTaskBreakdownChart
+                      projects={dashboardData.projectSummary.projects}
+                      onProjectClick={(projectId) => navigate(`/user/projects/${projectId}`)}
+                    />
+                  </div>
+
+                  <div
+                    className="rounded-2xl border p-4"
+                    style={{ background: "var(--surface-2)", borderColor: "var(--border-soft)" }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <h6 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Project Completion Rate (%)
+                      </h6>
+                      <span className="text-[11px] text-slate-400">0% – 100%</span>
+                    </div>
+                    <ProjectCompletionChart
+                      projects={dashboardData.projectSummary.projects}
+                      onProjectClick={(projectId) => navigate(`/user/projects/${projectId}`)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-4 md:my-6">
             <div className="animate-slide-up stagger-3">

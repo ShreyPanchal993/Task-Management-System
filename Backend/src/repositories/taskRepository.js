@@ -4,6 +4,7 @@ import { TASK_STATUS, TASK_PRIORITIES } from "../constants/constants.js";
 import { canManageAllTasks } from "../utils/taskHelpers.js";
 
 const taskListPopulate = { path: "assignedTo", select: "name email profilePicture" };
+const projectPopulate = { path: "project", select: "name status" };
 const blockedByPopulate = { path: "blockedBy", select: "name email profilePicture" };
 const activityActorPopulate = { path: "activityLog.actor", select: "name profilePicture" };
 
@@ -17,10 +18,28 @@ const getStartOfToday = (now = new Date()) => {
 };
 
 const buildTaskVisibilityFilter = (user, filter = {}) => {
-    const base = canManageAllTasks(user) ? { ...filter } : { ...filter, assignedTo: user._id };
+    const { adminProjectIds, ...restFilter } = filter;
+    const base = canManageAllTasks(user) ? { ...restFilter } : { ...restFilter, assignedTo: user._id };
+
     if (base.assignedTo && typeof base.assignedTo === "string" && mongoose.Types.ObjectId.isValid(base.assignedTo)) {
         base.assignedTo = new mongoose.Types.ObjectId(base.assignedTo);
     }
+
+    if (base.project && typeof base.project === "string" && mongoose.Types.ObjectId.isValid(base.project)) {
+        base.project = new mongoose.Types.ObjectId(base.project);
+    }
+
+    if (user.role === "admin" && Array.isArray(adminProjectIds)) {
+        if (base.project) {
+            const allowedSet = new Set(adminProjectIds.map((id) => id.toString()));
+            if (!allowedSet.has(base.project.toString())) {
+                base.project = { $in: [] };
+            }
+        } else {
+            base.project = { $in: adminProjectIds };
+        }
+    }
+
     return base;
 };
 
@@ -165,6 +184,7 @@ const getTasks = async (user, filter = {}) => {
     const [tasksRaw, statusCounts] = await Promise.all([
         Task.find(baseFilter)
             .populate(taskListPopulate)
+            .populate(projectPopulate)
             .populate(blockedByPopulate)
             .sort({ createdAt: -1 })
             .lean(),
@@ -189,6 +209,7 @@ const getTaskById = async (taskId, user) => {
     const filter = user ? buildTaskVisibilityFilter(user, { _id: taskId }) : { _id: taskId };
     return Task.findOne(filter)
         .populate(taskListPopulate)
+        .populate(projectPopulate)
         .populate(blockedByPopulate)
         .populate(activityActorPopulate);
 };
@@ -197,6 +218,7 @@ const createTask = async (taskData) => {
     const newTask = await Task.create(taskData);
     return Task.findById(newTask._id)
         .populate(taskListPopulate)
+        .populate(projectPopulate)
         .populate(blockedByPopulate)
         .populate(activityActorPopulate);
 };
@@ -210,6 +232,8 @@ const updateTask = async (taskData) => {
             description: taskData.description,
             priority: taskData.priority,
             status: taskData.status,
+            project: taskData.project?._id || taskData.project || null,
+            startDate: taskData.startDate ?? null,
             dueDate: taskData.dueDate,
             estimatedHours: taskData.estimatedHours ?? null,
             blockerReason: taskData.blockerReason || "",
@@ -226,6 +250,7 @@ const updateTask = async (taskData) => {
         { new: true, runValidators: true }
     )
         .populate(taskListPopulate)
+        .populate(projectPopulate)
         .populate(blockedByPopulate)
         .populate(activityActorPopulate);
     return updatedTask;
@@ -254,6 +279,7 @@ const updateTaskStatus = async (task) => {
         { new: true }
     )
         .populate(taskListPopulate)
+        .populate(projectPopulate)
         .populate(blockedByPopulate)
         .populate(activityActorPopulate);
     return updatedTask;
@@ -277,6 +303,7 @@ const updateTaskChecklist = async (task) => {
         { new: true }
     )
         .populate(taskListPopulate)
+        .populate(projectPopulate)
         .populate(blockedByPopulate)
         .populate(activityActorPopulate);
 
@@ -290,13 +317,15 @@ const buildDashboardSnapshot = async (matchFilter = {}) => {
         Task.aggregate([{ $match: matchFilter }, { $group: { _id: '$priority', count: { $sum: 1 } } }]),
         Task.find({ ...matchFilter, status: { $ne: 'Completed' } })
             .populate(taskListPopulate)
+            .populate(projectPopulate)
             .populate(blockedByPopulate)
-            .select('title status priority dueDate progress blockerReason blockedBy blockedAt lastActivityAt updatedAt createdAt assignedTo estimatedHours')
+            .select('title status priority dueDate progress blockerReason blockedBy blockedAt lastActivityAt updatedAt createdAt assignedTo project estimatedHours')
             .lean(),
         Task.find(matchFilter)
+            .populate(projectPopulate)
             .sort({ createdAt: -1 })
             .limit(5)
-            .select('title status priority dueDate createdAt blockerReason')
+            .select('title status priority project dueDate createdAt blockerReason')
             .lean(),
     ]);
 
@@ -330,8 +359,8 @@ const buildDashboardSnapshot = async (matchFilter = {}) => {
     };
 };
 
-const getDashboardData = async () => { 
-    return buildDashboardSnapshot({});
+const getDashboardData = async (matchFilter = {}) => { 
+    return buildDashboardSnapshot(matchFilter);
 }; 
 
 const getUserDashboardData = async (userId) => { 

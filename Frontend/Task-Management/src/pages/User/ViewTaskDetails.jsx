@@ -300,7 +300,7 @@ const ViewTaskDetails = () => {
                   <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Assigned To</label>
                   <div className="mt-1">
                     <AvatarGroup
-                      avatars={task?.assignedTo?.map((item) => item.profilePicture) || []}
+                      avatars={task?.assignedTo?.map((item) => ({ src: item.profilePicture, name: item.name })) || []}
                       maxVisible={5}
                     />
                   </div>
