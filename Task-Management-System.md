@@ -165,6 +165,14 @@ The frontend will run on `http://localhost:5173`
 - `PATCH /api/auth/profile` - Update user profile
 - `POST /api/auth/upload-image` - Upload profile picture
 
+### Projects
+- `GET /api/projects` - List projects (all for Super Admin, led projects for Admin, joined projects for Member)
+- `POST /api/projects` - Create a new project (Admin / Super Admin)
+- `GET /api/projects/:id` - Get project details, KPIs, team members, and project tasks
+- `PATCH /api/projects/:id` - Update project details (Project Admin / Super Admin)
+- `PATCH /api/projects/:id/members` - Manage project members (Project Admin / Super Admin) and project admins (Super Admin)
+- `DELETE /api/projects/:id` - Delete an empty project (Project Admin / Super Admin)
+
 ### Tasks
 - `GET /api/tasks` - Get all tasks (filtered by role)
 - `GET /api/tasks/:id` - Get task by ID

@@ -150,7 +150,7 @@ const updateTaskChecklist = async (req, res) => {
 
 const getDashboardData = async (req, res) => { 
     try {
-        const data = await taskService.getDashboardData();
+        const data = await taskService.getDashboardData(req.user);
         return ApiSuccess.ok(res, "Dashboard data fetched successfully", data);
     } catch (error) {
         const apiError = resolveApiError(error);

@@ -336,6 +336,7 @@ const ManageUsers = () => {
                   >
                     <th className="py-3.5 px-4">Member</th>
                     <th className="py-3.5 px-4">Role</th>
+                    <th className="py-3.5 px-4">Projects</th>
                     <th className="py-3.5 px-4">Workload</th>
                     <th className="py-3.5 px-4">Task Breakdown</th>
                     <th className="py-3.5 px-4 w-10" aria-hidden="true" />
@@ -412,6 +413,24 @@ const ManageUsers = () => {
                               {member.role?.replace('_', ' ')}
                             </span>
                           )}
+                        </td>
+
+                        {/* Projects */}
+                        <td className="py-3.5 px-4">
+                          <div className="flex flex-wrap gap-1.5 max-w-[220px]">
+                            {(member.projects || []).length > 0 ? (
+                              member.projects.map((proj) => (
+                                <span
+                                  key={proj._id}
+                                  className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+                                >
+                                  {proj.name}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-xs text-slate-400">—</span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Workload */}

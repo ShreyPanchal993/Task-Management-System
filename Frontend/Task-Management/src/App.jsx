@@ -18,10 +18,14 @@ const Login = lazy(() => import("./pages/Auth/Login"));
 const SignUp = lazy(() => import("./pages/Auth/SignUp"));
 const AcceptInvite = lazy(() => import("./pages/Auth/AcceptInvite"));
 const Dashboard = lazy(() => import("./pages/Admin/Dashboard"));
+const Projects = lazy(() => import("./pages/Admin/Projects"));
+const ProjectDetails = lazy(() => import("./pages/Admin/ProjectDetails"));
 const ManageTasks = lazy(() => import("./pages/Admin/ManageTasks"));
 const CreateTask = lazy(() => import("./pages/Admin/CreateTask"));
 const ManageUsers = lazy(() => import("./pages/Admin/ManageUsers"));
 const UserDashboard = lazy(() => import("./pages/User/UserDashboard"));
+const MyProjects = lazy(() => import("./pages/User/MyProjects"));
+const MyProjectDetails = lazy(() => import("./pages/User/MyProjectDetails"));
 const MyTasks = lazy(() => import("./pages/User/MyTasks"));
 const ViewTaskDetails = lazy(() => import("./pages/User/ViewTaskDetails"));
 const TaskTimeline = lazy(() => import("./pages/Shared/TaskTimeline"));
@@ -43,6 +47,8 @@ const App = () => {
               {/* Admin Routes */}
               <Route element={<PrivateRoute allowedRoles={["admin", "super_admin"]} />}>
                 <Route path="/admin/dashboard" element={<Dashboard />} />
+                <Route path="/admin/projects" element={<Projects />} />
+                <Route path="/admin/projects/:id" element={<ProjectDetails />} />
                 <Route path="/admin/tasks" element={<ManageTasks />} />
                 <Route path="/admin/create-task" element={<CreateTask />} />
                 <Route path="/admin/users" element={<ManageUsers />} />
@@ -51,6 +57,9 @@ const App = () => {
               {/* Shared Authenticated Routes (Member, Admin, Super Admin) */}
               <Route element={<PrivateRoute allowedRoles={["member", "admin", "super_admin"]} />}>
                 <Route path="/user/dashboard" element={<UserDashboard />} />
+                <Route path="/user/projects" element={<MyProjects />} />
+                <Route path="/user/projects/:id" element={<MyProjectDetails />} />
+                <Route path="/user/create-task" element={<CreateTask />} />
                 <Route path="/user/tasks" element={<MyTasks />} />
                 <Route path="/user/task-details/:id" element={<ViewTaskDetails />} />
                 <Route path="/timeline" element={<TaskTimeline />} />

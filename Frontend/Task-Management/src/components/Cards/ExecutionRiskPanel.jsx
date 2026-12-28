@@ -144,7 +144,7 @@ const ExecutionRiskPanel = ({ riskSummary = {}, attentionTasks = [], emptySubtex
                                 <div className="flex items-center justify-between gap-2 pt-2 border-t" style={{ borderColor: "var(--border-soft)" }}>
                                     <div className="flex items-center gap-2 min-w-0">
                                         <AvatarGroup
-                                            avatars={task.assignedTo?.map((u) => u.profilePicture) || []}
+                                            avatars={task.assignedTo?.map((u) => ({ src: u.profilePicture, name: u.name })) || []}
                                             maxVisible={3}
                                             avatarClassName="w-6 h-6"
                                         />
