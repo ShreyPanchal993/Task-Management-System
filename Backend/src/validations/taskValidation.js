@@ -26,6 +26,7 @@ export const getTasksQuerySchema = {
             .empty("")
             .optional(),
         assignedTo: objectIdSchema.optional(),
+        project: objectIdSchema.optional(),
     }),
 };
 
@@ -34,6 +35,7 @@ export const createTaskSchema = {
         title: Joi.string().trim().min(3).max(200).required(),
         description: Joi.string().trim().max(2000).allow("").optional(),
         priority: Joi.string().valid("Low", "Medium", "High").required(),
+        project: objectIdSchema.required(),
         startDate: Joi.date().iso().allow(null).optional(),
         dueDate: Joi.date().iso().required(),
         estimatedHours: estimatedHoursSchema.optional(),
@@ -53,6 +55,7 @@ export const updateTaskSchema = {
         title: Joi.string().trim().min(3).max(200).optional(),
         description: Joi.string().trim().max(2000).allow("").optional(),
         priority: Joi.string().valid("Low", "Medium", "High").optional(),
+        project: objectIdSchema.optional(),
         startDate: Joi.date().iso().allow(null).optional(),
         dueDate: Joi.date().iso().optional(),
         estimatedHours: estimatedHoursSchema.optional(),

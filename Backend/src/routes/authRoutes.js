@@ -61,4 +61,6 @@ router
     .get(protect, authController.getImageUrl)
     .delete(protect, requireCsrfProtection, authController.deleteImage);
 
+router.get("/image-file/profile-pictures/:filename", protect, authController.getImageFile);
+
 export default router;

@@ -188,6 +188,35 @@ const deleteImageFromSupabase = async (key) => {
     return { deleted: true, key: normalizedKey };
 };
 
+/**
+ * Download an image buffer from Supabase Storage for authenticated proxy streaming
+ * @param {string} key - Image storage path/key
+ * @returns {Promise<{ buffer: Buffer, contentType: string }>}
+ */
+const downloadImageFromSupabase = async (key) => {
+    const normalizedKey = normalizeStoragePath(key);
+    if (!normalizedKey || normalizedKey.includes("..")) {
+        throw ApiError.badRequest("Invalid image key");
+    }
+
+    const { bucketName } = getSupabaseConfig();
+    const supabase = getSupabaseClient();
+
+    const { data, error } = await supabase.storage
+        .from(bucketName)
+        .download(normalizedKey);
+
+    if (error || !data) {
+        throw ApiError.notFound(`Image not found: ${error?.message || normalizedKey}`);
+    }
+
+    const arrayBuffer = await data.arrayBuffer();
+    return {
+        buffer: Buffer.from(arrayBuffer),
+        contentType: data.type || "image/jpeg",
+    };
+};
+
 // Aliases for seamless drop-in backwards compatibility with existing codebase
 const uploadImageToS3 = uploadImageToSupabase;
 const deleteImageFromS3 = deleteImageFromSupabase;
@@ -197,6 +226,7 @@ export {
     uploadImageToSupabase,
     getPreSignedUrl,
     getSignedUrl,
+    downloadImageFromSupabase,
     deleteImageFromSupabase,
     uploadImageToS3,
     deleteImageFromS3,

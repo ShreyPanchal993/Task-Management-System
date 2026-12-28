@@ -9,6 +9,7 @@ const TaskListTable = ({ tableData, onRowClick }) => {
                 <thead className="border-b soft-divider">
                     <tr className="text-left">
                         <th className="py-4 px-4 text-slate-700 dark:text-slate-300 font-semibold text-[12px] uppercase tracking-[0.18em]">Name</th>
+                        <th className="py-4 px-4 text-slate-700 dark:text-slate-300 font-semibold text-[12px] uppercase tracking-[0.18em] hidden sm:table-cell">Project</th>
                         <th className="py-4 px-4 text-slate-700 dark:text-slate-300 font-semibold text-[12px] uppercase tracking-[0.18em]">Status</th>
                         <th className="py-4 px-4 text-slate-700 dark:text-slate-300 font-semibold text-[12px] uppercase tracking-[0.18em]">Priority</th>
                         <th className="py-4 px-4 text-slate-700 dark:text-slate-300 font-semibold text-[12px] uppercase tracking-[0.18em] hidden md:table-cell">Created On</th>
@@ -17,7 +18,7 @@ const TaskListTable = ({ tableData, onRowClick }) => {
                 <tbody>
                     {tableData.length === 0 ? (
                         <tr>
-                            <td colSpan={4} className="py-8 px-4 text-center text-sm text-slate-400">
+                            <td colSpan={5} className="py-8 px-4 text-center text-sm text-slate-400">
                                 No tasks to display.
                             </td>
                         </tr>
@@ -37,6 +38,15 @@ const TaskListTable = ({ tableData, onRowClick }) => {
                                         <span className="line-clamp-1 text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">
                                             Blocked: {task.blockerReason}
                                         </span>
+                                    )}
+                                </td>
+                                <td className="py-3.5 px-3 sm:px-4 hidden sm:table-cell">
+                                    {task.project?.name ? (
+                                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-primary/10 text-primary max-w-[160px] truncate">
+                                            {task.project.name}
+                                        </span>
+                                    ) : (
+                                        <span className="text-xs text-slate-400">—</span>
                                     )}
                                 </td>
                                 <td className="py-3.5 px-3 sm:px-4">
