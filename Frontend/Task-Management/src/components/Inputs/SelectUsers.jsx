@@ -7,8 +7,9 @@ import toast from 'react-hot-toast';
 import Avatar from '../Avatar.jsx';
 import { getWorkloadBadgeMeta } from '../../utils/taskHelpers.js';
 
-const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange }) => {
-    const [allUsers, setAllUsers] = useState([]);
+const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange, allowedUsers = null }) => {
+    const [fetchedUsers, setFetchedUsers] = useState([]);
+    const allUsers = Array.isArray(allowedUsers) ? allowedUsers : fetchedUsers;
     const [isOpen, setIsOpen] = useState(false);
     const [tempSelectedUsers, setTempSelectedUsers] = useState([]);
     const [searchTerm, setSearchTerm] = useState("");
@@ -17,11 +18,11 @@ const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange }) => 
     const containerRef = useRef(null);
 
     const fetchUsersList = async () => {
-        if (hasFetched) return;
+        if (Array.isArray(allowedUsers) || hasFetched) return;
         try {
             const response = await axiosInstance.get(API_PATHS.USERS.GET_ALL_USERS);
             const users = response.data?.data || [];
-            setAllUsers(users);
+            setFetchedUsers(users);
             setHasFetched(true);
             onUsersMetaChange?.(users);
         } catch (error) {
@@ -31,7 +32,7 @@ const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange }) => 
 
     // Fetch users eagerly if pre-selected (e.g. editing a task) so avatars & overload warnings render immediately
     useEffect(() => {
-        if (!selectedUsers?.length || hasFetched) return;
+        if (Array.isArray(allowedUsers) || !selectedUsers?.length || hasFetched) return;
         let isMounted = true;
 
         axiosInstance
@@ -39,7 +40,7 @@ const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange }) => 
             .then((response) => {
                 if (!isMounted) return;
                 const users = response.data?.data || [];
-                setAllUsers(users);
+                setFetchedUsers(users);
                 setHasFetched(true);
                 onUsersMetaChange?.(users);
             })
@@ -112,7 +113,7 @@ const SelectUsers = ({ selectedUsers, setSelectedUsers, onUsersMetaChange }) => 
 
     const selectedUserAvatars = allUsers
         .filter((user) => selectedUsers.includes(user._id))
-        .map((user) => user.profilePicture);
+        .map((user) => ({ src: user.profilePicture, name: user.name }));
 
     const filteredUsers = allUsers.filter((user) => {
         if (!searchTerm.trim()) return true;

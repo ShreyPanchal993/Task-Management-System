@@ -35,3 +35,9 @@ export const uploadLimiter = rateLimit({
     ...standardHandler("Too many upload attempts. Please try again later.", "upload"),
     max: 20,
 });
+
+export const inviteLimiter = rateLimit({
+    ...standardHandler("Too many invitation requests. Please wait a few minutes before sending more invitations.", "invite"),
+    max: 30,
+    skip: (req) => req.user?.role === "super_admin",
+});

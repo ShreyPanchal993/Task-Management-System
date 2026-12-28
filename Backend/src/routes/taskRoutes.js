@@ -19,7 +19,7 @@ router.get("/dashboard-data", protect, taskController.getDashboardData);
 router.get("/user-dashboard-data", protect, taskController.getUserDashboardData);
 router.get("/", protect, validateRequest(getTasksQuerySchema), taskController.getTasks); // Get all tasks (Admin: all, User: assigned)
 router.get("/:id", protect, validateRequest(taskIdParamSchema), taskController.getTaskById); // Get task by ID
-router.post("/", protect, adminOnly, requireCsrfProtection, validateRequest(createTaskSchema), taskController.createTask); // Create a new task (Admin Only)
+router.post("/", protect, requireCsrfProtection, validateRequest(createTaskSchema), taskController.createTask); // Create a new task (Admin or Project Member)
 router.put("/:id", protect, adminOnly, requireCsrfProtection, validateRequest({ ...taskIdParamSchema, ...updateTaskSchema }), taskController.updateTask); // Update task details (Admin Only)
 router.delete("/:id", protect, adminOnly, requireCsrfProtection, validateRequest(taskIdParamSchema), taskController.deleteTask); // Delete task by ID (Admin Only)
 router.put("/:id/status", protect, requireCsrfProtection, validateRequest({ ...taskIdParamSchema, ...updateTaskStatusSchema }), taskController.updateTaskStatus); // Update task status

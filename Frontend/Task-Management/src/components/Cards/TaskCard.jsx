@@ -21,6 +21,7 @@ const TaskCard = ({
     progress: initialProgress,
     blockerReason,
     estimatedHours,
+    project,
     startDate,
     createdAt,
     dueDate,
@@ -124,6 +125,12 @@ const TaskCard = ({
                     <div className={`text-[11px] font-semibold ${getPriorityBadgeClass(priority)} px-3.5 py-1 rounded-full`}>
                         {priority} Priority
                     </div>
+
+                    {project?.name && (
+                        <div className="text-[11px] font-semibold px-3 py-1 rounded-full bg-primary/12 text-primary">
+                            {project.name}
+                        </div>
+                    )}
 
                     {isOverdue && (
                         <div className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 px-2.5 py-1 rounded-full">

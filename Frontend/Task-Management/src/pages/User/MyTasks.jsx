@@ -107,10 +107,14 @@ const MyTasks = () => {
                   progress={item.progress}
                   blockerReason={item.blockerReason}
                   estimatedHours={item.estimatedHours}
+                  project={item.project}
                   startDate={item.startDate}
                   createdAt={item.createdAt}
                   dueDate={item.dueDate}
-                  assignedTo={item.assignedTo?.map((u) => u.profilePicture)}
+                  assignedTo={item.assignedTo?.map((u) => ({
+                    src: u.profilePicture,
+                    name: u.name,
+                  }))}
                   attachmentCount={item.attachments?.length || 0}
                   completedTodoCount={item.completedTodoCount || 0}
                   todoChecklist={item.todoChecklist || []}

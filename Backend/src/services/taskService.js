@@ -1,5 +1,7 @@
 import * as taskRepository from '../repositories/taskRepository.js';
 import * as userRepository from "../repositories/userRepository.js";
+import * as projectRepository from "../repositories/projectRepository.js";
+import { isProjectAdmin } from "./projectService.js";
 import { normalizeBlockerReason, normalizeTaskInput } from "../utils/inputSecurity.js";
 import ApiError from "../utils/ApiError.js";
 import { canManageAllTasks } from "../utils/taskHelpers.js";
@@ -131,17 +133,50 @@ const validateTaskAssignments = async (actor, assignedTo = []) => {
         throw ApiError.forbidden("Tasks cannot be assigned to super admins");
     }
 
-    if (actor.role === "admin") {
+    if (actor.role === "admin" || actor.role === "member") {
         const invalidAssignees = assignedUsers.filter((user) => user.role !== "member");
 
         if (invalidAssignees.length > 0) {
-            throw ApiError.forbidden("Admins can assign tasks only to members");
+            throw ApiError.forbidden("Tasks can be assigned only to members");
         }
     }
 };
 
+const validateProjectForTask = async (projectId, actor, assignedTo = [], { allowProjectMember = false } = {}) => {
+    const project = await projectRepository.getProjectById(projectId);
+    const isMemberInProject = (project.members || []).some(
+        (m) => (m?._id || m).toString() === actor._id.toString()
+    );
+
+    if (!isProjectAdmin(project, actor)) {
+        if (!allowProjectMember || !isMemberInProject) {
+            throw ApiError.forbidden("Only a Super Admin, Project Admin, or included Project Member can create tasks in this project");
+        }
+    }
+
+    const allowedIds = new Set(
+        actor.role === "member"
+            ? (project.members || []).map((m) => (m?._id || m).toString())
+            : [
+                  ...(project.members || []).map((m) => (m?._id || m).toString()),
+                  ...(project.admins || []).map((a) => (a?._id || a).toString()),
+              ]
+    );
+
+    const outsideAssignees = (assignedTo || []).filter(
+        (id) => !allowedIds.has((id?._id || id).toString())
+    );
+    if (outsideAssignees.length > 0) {
+        throw ApiError.badRequest("All assigned users must be members of the selected project");
+    }
+};
+
 const getTasks = async (user, filter = {}) => { 
-    const tasks = await taskRepository.getTasks(user, filter);
+    const scopedFilter = { ...filter };
+    if (user.role === "admin") {
+        scopedFilter.adminProjectIds = await projectRepository.getAdminManagedProjectIds(user._id);
+    }
+    const tasks = await taskRepository.getTasks(user, scopedFilter);
     return tasks;
 };
 
@@ -163,6 +198,14 @@ const getAccessibleTaskById = async (taskId, user) => {
 const createTask = async (taskData, actor) => { 
     const normalizedTaskData = normalizeTaskInput(taskData);
     await validateTaskAssignments(actor, normalizedTaskData.assignedTo || []);
+    if (normalizedTaskData.project) {
+        await validateProjectForTask(
+            normalizedTaskData.project,
+            actor,
+            normalizedTaskData.assignedTo || [],
+            { allowProjectMember: true }
+        );
+    }
 
     const now = new Date();
     normalizedTaskData.lastActivityAt = now;
@@ -198,6 +241,9 @@ const updateTask = async (task, taskData, user) => {
         ? normalizedTaskData.description
         : task.description;
     task.priority = normalizedTaskData.priority || task.priority;
+    if (typeof normalizedTaskData.project !== "undefined") {
+        task.project = normalizedTaskData.project;
+    }
     if (typeof normalizedTaskData.startDate !== "undefined") {
         task.startDate = normalizedTaskData.startDate;
     }
@@ -221,6 +267,15 @@ const updateTask = async (task, taskData, user) => {
             (id) => !prevAssigneeIds.has(id.toString())
         );
         task.assignedTo = normalizedTaskData.assignedTo;
+    }
+
+    const effectiveProjectId = task.project?._id || task.project;
+    if (effectiveProjectId && (normalizedTaskData.project || normalizedTaskData.assignedTo)) {
+        await validateProjectForTask(
+            effectiveProjectId,
+            user,
+            (task.assignedTo || []).map((u) => (u._id || u).toString())
+        );
     }
 
     appendActivity(task, user._id, "updated", "Updated task details");
@@ -351,14 +406,109 @@ const updateTaskChecklist = async (task, todoChecklist, user) => {
     return updatedTask;
 };
 
-const getDashboardData = async () => {
-    const dashboardData = await taskRepository.getDashboardData();
-    return dashboardData;
+const getDashboardData = async (actor = null) => {
+    let taskFilter = {};
+    let projectFilter = {};
+
+    if (actor?.role === "admin") {
+        const adminProjectIds = await projectRepository.getAdminManagedProjectIds(actor._id);
+        taskFilter = { project: { $in: adminProjectIds } };
+        projectFilter = { _id: { $in: adminProjectIds } };
+    }
+
+    const [dashboardData, projects] = await Promise.all([
+        taskRepository.getDashboardData(taskFilter),
+        projectRepository.getProjects(projectFilter),
+    ]);
+
+    const totalProjects = projects.length;
+    const activeProjects = projects.filter((p) => p.status === "Active").length;
+    const onHoldProjects = projects.filter((p) => p.status === "On Hold").length;
+    const completedProjects = projects.filter((p) => p.status === "Completed").length;
+    const archivedProjects = projects.filter((p) => p.status === "Archived").length;
+    const avgCompletionRate =
+        totalProjects > 0
+            ? Math.round(
+                  projects.reduce((sum, p) => sum + (p.taskStats?.completionRate || 0), 0) /
+                      totalProjects
+              )
+            : 0;
+
+    return {
+        ...dashboardData,
+        projectSummary: {
+            totalProjects,
+            activeProjects,
+            onHoldProjects,
+            completedProjects,
+            archivedProjects,
+            avgCompletionRate,
+            projects: projects.map((p) => ({
+                _id: p._id,
+                name: p.name,
+                status: p.status,
+                memberCount: (p.members || []).length,
+                adminCount: (p.admins || []).length,
+                taskStats: p.taskStats || {
+                    totalTasks: 0,
+                    activeTasks: 0,
+                    pendingTasks: 0,
+                    inProgressTasks: 0,
+                    blockedTasks: 0,
+                    completedTasks: 0,
+                    completionRate: 0,
+                },
+            })),
+        },
+    };
 };
 
 const getUserDashboardData = async (userId) => { 
-    const dashboardData = await taskRepository.getUserDashboardData(userId);
-    return dashboardData;
+    const [dashboardData, projects] = await Promise.all([
+        taskRepository.getUserDashboardData(userId),
+        projectRepository.getProjects({ members: userId }),
+    ]);
+
+    const totalProjects = projects.length;
+    const activeProjects = projects.filter((p) => p.status === "Active").length;
+    const onHoldProjects = projects.filter((p) => p.status === "On Hold").length;
+    const completedProjects = projects.filter((p) => p.status === "Completed").length;
+    const archivedProjects = projects.filter((p) => p.status === "Archived").length;
+    const avgCompletionRate =
+        totalProjects > 0
+            ? Math.round(
+                  projects.reduce((sum, p) => sum + (p.taskStats?.completionRate || 0), 0) /
+                      totalProjects
+              )
+            : 0;
+
+    return {
+        ...dashboardData,
+        projectSummary: {
+            totalProjects,
+            activeProjects,
+            onHoldProjects,
+            completedProjects,
+            archivedProjects,
+            avgCompletionRate,
+            projects: projects.map((p) => ({
+                _id: p._id,
+                name: p.name,
+                status: p.status,
+                memberCount: (p.members || []).length,
+                adminCount: (p.admins || []).length,
+                taskStats: p.taskStats || {
+                    totalTasks: 0,
+                    activeTasks: 0,
+                    pendingTasks: 0,
+                    inProgressTasks: 0,
+                    blockedTasks: 0,
+                    completedTasks: 0,
+                    completionRate: 0,
+                },
+            })),
+        },
+    };
 };   
 
 export { 
